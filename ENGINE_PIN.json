@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "status": "RELEASED",
+  "recipe": "NemoChonk-95B-Basalt",
+  "authors": [
+    {
+      "name": "Lasse",
+      "github": "Maxrio9",
+      "x": "@lasse_ai"
+    },
+    {
+      "name": "Niklas Lenz",
+      "github": "Nipale-ai",
+      "x": "@niklaslenz_ai"
+    }
+  ],
+  "base_model": {
+    "hf_id": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license": "mistral-5-ecosystem-open-weight-license",
+    "attribution": "2026 - Mistral"
+  },
+  "weights": {
+    "filename": "NemoChonk-Nano-95B-A7B-Preview.basalt",
+    "bytes": 61918589327,
+    "size_gb": 61.92,
+    "sha256": "7588a5375e0783a0f781ad0c5420c9f14c2156c8bb26ce5c449882dd6753ebe5",
+    "hf_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt"
+  },
+  "engine": {
+    "repo": "https://github.com/aktor-lab/basalt",
+    "build_cmd": "cmake -B build -G Ninja -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON && cmake --build build",
+    "pins": {
+      "unified_sm120_sm121a": {
+        "staging_branch": "private/nemochonk-nano-95b-unified",
+        "commit": "0ec719ed9",
+        "arch": [
+          "sm_120a",
+          "sm_121a"
+        ],
+        "public_branch": "nemochonk-nano-95b"
+      },
+      "spark_gb10_baseline": {
+        "staging_branch": "private/nemochonk-nano-95b-sm121",
+        "commit": "e4cffd88c",
+        "arch": [
+          "sm_121a"
+        ],
+        "note": "ancestor of 0ec719ed9; included in branch nemochonk-nano-95b"
+      }
+    },
+    "branch": "nemochonk-nano-95b",
+    "commit_sha": "0ec719ed9"
+  },
+  "receipts": {
+    "verified_staging": {
+      "rtxpro6000_96gb": {
+        "commit": "0ec719ed9",
+        "power_limit_w": 600,
+        "c1_8k_plain_tok_s": 163.57,
+        "c1_8k_mtp3_tok_s": 235.96,
+        "c1_8k_mtp3_cpp_code_tok_s": 255.93,
+        "ttft_8k_plain_ms": 829,
+        "prefill_8k_plain_tok_s": 9881.8,
+        "c4_8k_plain_agg_tok_s": 425.22,
+        "c4_8k_mtp3_agg_slot3_tok_s": 520.87,
+        "c4_8k_mtp3_agg_wall_tok_s": 488.86,
+        "needle_128k_exact": true,
+        "needle_256k_exact": true,
+        "full_vocab_kl_vs_ref": 3.229e-07
+      },
+      "sim_32gb_cap": {
+        "commit": "0ec719ed9",
+        "simulated": true,
+        "flag": "--vram-reserve-mib 65536",
+        "c1_8k_plain_tok_s": 129.56,
+        "c1_8k_plain_vram_hit_pct": 89.05,
+        "c1_8k_mtp3_adaptive_tok_s": 152.17,
+        "c1_8k_mtp3_vram_hit_pct": 86.52
+      },
+      "dgx_spark_gb10": {
+        "commit": "e4cffd88c",
+        "load_s": 5.64,
+        "c1_8k_plain_tok_s": 33.6,
+        "c1_8k_mtp3_tok_s": 53.4,
+        "ttft_8k_s": 3.62,
+        "prefill_8k_tok_s": 2260,
+        "c4_8k_plain_agg_tok_s": 96.1,
+        "c4_8k_mtp3_agg_tok_s": 117.5
+      }
+    }
+  }
+}

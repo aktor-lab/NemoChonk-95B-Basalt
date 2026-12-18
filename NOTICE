@@ -1,0 +1,17 @@
+NemoChonk-Nano-95B Basalt Recipe
+
+Authors (equal collaborators): Lasse (Maxrio9 / @lasse_ai) and Niklas Lenz (Nipale-ai / @niklaslenz_ai).
+
+This repository's recipes, scripts, receipts, and model cards are licensed under the MIT License,
+see LICENSE.
+
+Model weights and derivative .basalt pack:
+- mistralai/NemoChonk-Nano-95B-A7B-Preview, https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+  Attribution notice: 2026 - Mistral
+  Licensed under the Mistral 5 Ecosystem Open-Weight License (modified MIT; see
+  https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md).
+  Changes: bit-exact container repacking of MXFP4 routed experts, planar MXFP8 linear weights,
+  Tekken v15 tokenizer, and MTP3 drafter into a single-file .basalt pack (NemoChonk-Nano-95B-A7B-Preview.basalt).
+  Note: Under Section 2 of the Mistral 5 Ecosystem Open-Weight License, Model-as-a-Service providers
+  or licensees with aggregate annual revenue exceeding $1B USD must obtain a separate commercial
+  license from Mistral AI before using the Model or its derivative works.
