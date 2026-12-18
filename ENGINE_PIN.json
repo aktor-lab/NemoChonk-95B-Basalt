@@ -28,28 +28,37 @@
   },
   "engine": {
     "repo": "https://github.com/aktor-lab/basalt",
-    "build_cmd": "cmake -B build -G Ninja -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON && cmake --build build",
+    "build_cmd": "cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON && cmake --build build",
     "pins": {
-      "unified_sm120_sm121a": {
-        "staging_branch": "private/nemochonk-nano-95b-unified",
+      "unified_sm120_sm121a_spark_upgrade": {
+        "commit": "30cfd50d8",
+        "parent_commit": "0ec719ed9",
+        "arch": [
+          "sm_120a",
+          "sm_121a"
+        ],
+        "public_branch": "nemochonk-nano-95b",
+        "verification_status": "verified_unified_dgx_spark_gb10_and_cpu_sm120a_portable"
+      },
+      "unified_sm120_sm121a_pro6000_verified": {
         "commit": "0ec719ed9",
         "arch": [
           "sm_120a",
           "sm_121a"
         ],
-        "public_branch": "nemochonk-nano-95b"
+        "public_branch": "nemochonk-nano-95b",
+        "note": "verified on RTX PRO 6000 96 GB and simulated 32 GB VRAM cap"
       },
-      "spark_gb10_baseline": {
-        "staging_branch": "private/nemochonk-nano-95b-sm121",
+      "spark_gb10_initial_baseline": {
         "commit": "e4cffd88c",
         "arch": [
           "sm_121a"
         ],
-        "note": "ancestor of 0ec719ed9; included in branch nemochonk-nano-95b"
+        "note": "ancestor of 0ec719ed9; initial DGX Spark GB10 baseline"
       }
     },
     "branch": "nemochonk-nano-95b",
-    "commit_sha": "0ec719ed9"
+    "commit_sha": "30cfd50d8"
   },
   "receipts": {
     "verified_staging": {
@@ -77,7 +86,7 @@
         "c1_8k_mtp3_adaptive_tok_s": 152.17,
         "c1_8k_mtp3_vram_hit_pct": 86.52
       },
-      "dgx_spark_gb10": {
+      "dgx_spark_gb10_initial_baseline": {
         "commit": "e4cffd88c",
         "load_s": 5.64,
         "c1_8k_plain_tok_s": 33.6,
@@ -86,6 +95,71 @@
         "prefill_8k_tok_s": 2260,
         "c4_8k_plain_agg_tok_s": 96.1,
         "c4_8k_mtp3_agg_tok_s": 117.5
+      },
+      "dgx_spark_gb10_unified": {
+        "commit": "30cfd50d8",
+        "unified_spark_smoke_pending": false,
+        "tier_a_r2_r3_r4_gpu_parity": "PASS",
+        "top1_match": true,
+        "top64_kl_vs_ref": 5.693e-08,
+        "full_vocab_kl_vs_ref": 1.525e-07,
+        "mtp3_exact": "3/3",
+        "verify_rollback_exact": "4/4",
+        "ttft_8k_plain_ms": 1291.9,
+        "prefill_8k_plain_tok_s": 6341.0,
+        "ttft_8k_plain_speedup_vs_initial": 2.8,
+        "c1_8k_plain_tok_s": 42.49,
+        "c1_8k_plain_200tok_greedy_uniq": "1/3",
+        "plain_8k_mem_available_mib": 64398,
+        "plain_8k_mem_available_gib": 62.9,
+        "ttft_8k_mtp3_ms": 1328.7,
+        "prefill_8k_mtp3_tok_s": 6165.4,
+        "c1_8k_mtp3_tok_s": 77.04,
+        "mtp3_8k_mem_available_mib": 62089,
+        "mtp3_8k_mem_available_gib": 60.6,
+        "det_p128_plain_64tok_uniq": "1/3",
+        "det_8k_plain_64tok_uniq": "1/3",
+        "det_8k_mtp3_64tok_warm_uniq": "1/3_first_run_and_2/2_warm_second_run",
+        "determinism_note": "Plain P=128 and 8K are 1/3 bit-exact (6/6 cross-process on 8K); warm --deterministic-parity 8K MTP3 matched across runs (one cold-capture rep0 single-token tie at tok 41 in second run)."
+      },
+      "dgx_spark_gb10_upgrade_sources": {
+        "note": "Additional per-branch DGX Spark GB10 measurements for the three orthogonal upgrades unified into 30cfd50d8 (batched c=16, 128K prefill deltas, and 256K 0-OOM).",
+        "moe_tile256_det_bf16_w2": {
+          "ttft_8k_plain_ms": 1393.25,
+          "prefill_8k_plain_tok_s": 5879.8,
+          "ttft_8k_plain_delta_pct": -7.95,
+          "prefill_128k_s": 17.474,
+          "prefill_128k_tok_s": 5112.5,
+          "prefill_128k_tokens": 89337,
+          "c1_128k_plain_tok_s": 41.81,
+          "c16_8k_plain_wall_tok_s": 312.96,
+          "c16_8k_mtp3_wall_tok_s": 287.92,
+          "full_vocab_kl_vs_ref": 1.657e-07
+        },
+        "gdp_superchunk_prefill_fusion": {
+          "clock_regime": "standing_gb10_clock_cap",
+          "ttft_8k_plain_delta_ms": -91.45,
+          "ttft_8k_plain_gm_speedup_pct": 6.11,
+          "prefill_128k_delta_s": -1.409,
+          "prefill_128k_tokens": 128000,
+          "uma_free_gain_8k_mib": 404,
+          "uma_free_gain_128k_mib": 495,
+          "gdp_scratch_mb_before": 446.7,
+          "gdp_scratch_mb_after": 5.6,
+          "full_vocab_kl_vs_ref": 1.690e-07
+        },
+        "determinism_and_256k_longctx": {
+          "deterministic_parity_flag": "--deterministic-parity",
+          "plain_256k_oom": 0,
+          "plain_256k_decode_tok_s": 40.25,
+          "plain_256k_mem_available_mib": 63216,
+          "plain_256k_mem_available_gib": 61.7,
+          "mtp3_256k_oom": 0,
+          "mtp3_256k_decode_tok_s": 58.47,
+          "mtp3_256k_mem_available_mib": 60670,
+          "mtp3_256k_mem_available_gib": 59.2,
+          "top64_kl_vs_ref": 7.683e-08
+        }
       }
     }
   }

@@ -17,10 +17,10 @@
 
 Run Mistral AI's **[`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)** (95B total / 7B active MoE, 1M max context, built-in MTP3 drafter, Pixtral vision) locally on **NVIDIA Blackwell (`sm_120` / `sm_121`)** — verified on a single **RTX PRO 6000 96 GB** and **DGX Spark GB10 128 GB**, plus a **simulated 32 GB VRAM cap** using async CPU expert offload.
 
-Ships as a **single `.basalt` pack** (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `61.92 GB`, bit-exact MXFP4 routed experts + planar MXFP8 linear projections + bundled `tekken.json` v15 tokenizer & sequential MoE MTP3 drafter) with unified `sm_120` + `sm_121a` Blackwell kernels and `3.23e-7` full-vocab KL vs BF16/reference logits.
+Ships as a **single `.basalt` pack** (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `61.92 GB`, bit-exact MXFP4 routed experts + planar MXFP8 linear projections + bundled `tekken.json` v15 tokenizer & sequential MoE MTP3 drafter) with unified `sm_120` + `sm_121a` Blackwell kernels and **`1.525e-07`** full-vocab KL vs BF16/reference logits (`655×` below the `1e-4` gate).
 
 > [!IMPORTANT]
-> **Hardware & Prerequisites:** Requires **NVIDIA Blackwell (`sm_120` / `sm_121`)**, **CUDA 13.0+**, **CMake 3.24+**, **Ninja**, **GCC 13+**, **Python 3.10+**, and **>= 65 GB free disk** (for the `61.92 GB` pack; `>= 130 GB` if converting locally from the raw Hugging Face checkpoint). Pre-Blackwell GPUs are unsupported.
+> **Hardware & Prerequisites:** Requires **NVIDIA Blackwell (`sm_120` / `sm_121`)**, **CUDA 13.0+**, **CMake 3.24+**, **Ninja** (or Make), **GCC 13+**, **Python 3.10+**, and **>= 65 GB free disk** (for the `61.92 GB` pack; `>= 130 GB` if converting locally from the raw Hugging Face checkpoint). Pre-Blackwell GPUs are unsupported.
 
 ---
 
@@ -32,7 +32,7 @@ Ships as a **single `.basalt` pack** (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `
 
 ```bash
 git clone --branch nemochonk-nano-95b https://github.com/aktor-lab/basalt.git && cd basalt
-git rev-parse --short=9 HEAD    # must print 0ec719ed9 (unified sm_120 + sm_121a, includes the DGX Spark commits)
+git rev-parse --short=9 HEAD    # must print 30cfd50d8 (unified sm_120 + sm_121a with DGX Spark upgrades; parent 0ec719ed9)
 
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON
 cmake --build build             # writes ./bin/basalt
@@ -79,7 +79,7 @@ python3 tools/convert/convert.py \
   --shortcut-moe-overlap
 ```
 
-*(Optional: add `--vision resident|cpu-stage|off` to control Pixtral vision placement, or `--mtp-depth 0` for plain non-speculative decode. Recommended chat sampling defaults: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`.)*
+*(Optional: add `--vision resident|cpu-stage|off` to control Pixtral vision placement, `--mtp-depth 0` for plain non-speculative decode, or `--deterministic-parity` to pin draft window sizing and disable wall-clock cost learning. Recommended chat sampling defaults: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`.)*
 
 #### 4. Verify the server responds
 
@@ -94,7 +94,7 @@ curl http://127.0.0.1:8080/v1/chat/completions \
   }'
 ```
 
-The parity test programs (`nemochonk_pack_test`, `nemochonk_cpu_offload_oracle_test`, `nemochonk_e2e_parity_test`) are built into `build/` but default to our internal golden-reference directory, so the chat check above is the simplest way to confirm your install works.
+The parity test programs (`nemochonk_pack_test`, `nemochonk_tp2_math_test`, `nemochonk_cpu_offload_oracle_test`, `nemochonk_e2e_parity_test`) are built into `build/`; the golden-reference suites expect captured reference tensors, so the chat check above is the simplest way to confirm your install works.
 
 ### Option 2 — Install with Your Coding Agent (Copy-Paste Prompt)
 
@@ -108,20 +108,29 @@ Clone https://github.com/aktor-lab/NemoChonk-95B-Basalt.git, read README.md and 
 
 ## Hardware Tiers & Verified Headline Speeds
 
-All runs measured on **warm 8,192-token prompts**, `400` generated tokens, `temperature=0`, `--no-prefix-cache --prompt-cache 0`, **median of 3 warm runs** after 1 warmup.
+All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix-cache --prompt-cache 0`, **median of 3 warm runs** after 1 warmup.
 
-| Hardware Tier | Placement | Plain `c=1` | MTP3 `c=1` | 8K Prompt Wait (TTFT) | 4-User Agg (Plain / MTP3) | Pin |
+| Hardware Tier | Placement | Plain `c=1` | MTP3 `c=1` | 8K Prompt Wait (TTFT) | Batched Agg (Plain / MTP3) | Pin |
 |---|---|---:|---:|---:|---:|---|
-| **RTX PRO 6000 96 GB** (`sm_120`, 600 W) | 100% resident | `163.6 tok/s` | **`236.0 tok/s`** (`255.9` C++ code) | **`0.83 s`** (`9,882 pp/s`) | `425.2` / **`520.9 tok/s`** | `0ec719ed9` |
+| **RTX PRO 6000 96 GB** (`sm_120`, 600 W) | 100% resident | `163.6 tok/s` | **`236.0 tok/s`** (`255.9` C++ code) | **`0.83 s`** (`9,882 pp/s`) | `c=4`: `425.2` / **`520.9 tok/s`** | `0ec719ed9` |
 | **Simulated 32 GB Cap** *(caveat below)* | Offload (`87–89%` VRAM hits) | `129.6 tok/s` | **`152.2 tok/s`** (adaptive) | `7.81 s` | — | `0ec719ed9` |
-| **DGX Spark GB10 128 GB** (`sm_121a`, Arm64) | 100% resident (`5.64 s` load) | `33.6 tok/s` | **`53.4 tok/s`** | **`3.62 s`** (`2,260 pp/s`) | `96.1` / **`117.5 tok/s`** | `e4cffd88c` |
+| **DGX Spark GB10 128 GB** (initial launch baseline) | 100% resident (`5.64 s` load) | `33.6 tok/s` | `53.4 tok/s` | `3.62 s` (`2,260 pp/s`) | `c=4`: `96.1` / `117.5 tok/s` | `e4cffd88c` |
+| **DGX Spark GB10 128 GB** (unified upgrade) | 100% resident (`62.9 GiB` free UMA) | **`42.5 tok/s`** | **`77.0 tok/s`** | **`1.29 s`** (`6,341 pp/s`, **`2.80×`** vs `3.62 s`) | `c=16`*: **`313.0`** / `287.9 tok/s` | **`30cfd50d8`** |
+
+*\*Note: `c=16` batched aggregate (`313.0` plain / `287.9` MTP3) and `256K` 0-OOM numbers were measured on the source DGX Spark upgrade branches unified into `30cfd50d8`; unified single-binary `30cfd50d8` verification directly measured warm 8K plain (`1,291.9 ms` / `6,341.0 pp/s` / `42.49 tok/s` / `62.9 GiB` free UMA), warm 8K MTP3 (`1,328.7 ms` / `6,165.4 pp/s` / `77.04 tok/s` / `60.6 GiB` free UMA), Tier A + R2/R3/R4 GPU parity, Tier B `262,144`-way KL (`1.525e-07`), and `--deterministic-parity` checks.*
+
+### What Changed on DGX Spark GB10 (`30cfd50d8` vs `e4cffd88c`)
+
+1. **Prefill MoE `tile_m=256` + Swapped `e4m3.e2m1` Deterministic BF16 `W2`:** SMEM-resident coalesced `W1` + `ldmatrix.x4` L2-shared `grid=(2,3,max_tiles)` `W2` with canonical FP32 pair reduction (zero `atomicAdd` prefill drift).
+2. **L2-Resident `S=8` Superchunk Factored `GDP` + Activation-Traffic Fusion:** Replaces full-`T` materialized `W`/`U`/`KendT` (`446.7 MB -> 5.6 MB` scratch, freeing `+404 MiB` UMA at 8K and `+495 MiB` at 128K) with L2-resident 128-token superchunks (`GDP WY + Scan + o_norm`) and fuses `wide_residual` `h_sc` MXFP8 quant, `latent_rmsnorm_quant_swz`, and `layernorm_quant_swz`. Together with MoE `tile_m=256`, unified warm 8K plain TTFT drops to **`1.29 s` (`6,341 pp/s`)** — **`2.80×` faster** than the `3.62 s` launch recipe and **`43.2×` faster** than the initial `55.8 s` GB10 baseline.
+3. **Decode, Long-Context & Determinism Upgrades:** Fixes both the double-buffered sparse MQA SMEM barrier race and uninitialized-SMEM padding slots in `dsa_sparse_mqa_tc_fp8_stage`, adds `--deterministic-parity`, deterministic bitset-sorted DSA top-K, `n8_4w_c8_ksplit` MXFP8 MMA (`T<=8`), zero-`atomicAdd` W2 across `T=1..32` with fused `T=1` `rmsnorm_det10_k768`, and 16-slot `Q8_0` screen batching.
 
 ### Highlights & Honest Caveats
 
-- **Exactness & parity:** Full-vocab 262,144-way `KL = 3.229e-07` vs reference logits (310× below the `1e-4` gate); `3/3` exact MTP3 draft tokens; `4/4` accepted verify+rollback window; `5/5` Tier A kernel oracles passed; `0/0 B` local-memory spills across all modified CUDA kernels (`cuda-xray v0.4.1`).
-- **Long context verified:** `128K` (`137.9 tok/s`) and `256K` (`194.3 tok/s`, `38.8 GiB` free VRAM) needle-in-a-haystack retrieval both passed exact on RTX PRO 6000 (Phase 3).
-- **32 GB VRAM caveat (honest disclosure):** The `129.6 / 152.2 tok/s` 32 GB numbers were measured via **simulated VRAM cap** (`--vram-reserve-mib 65536`) on an RTX PRO 6000 (Gen5 PCIe host bandwidth), **not** yet on a physical RTX 5090 32 GB or RTX PRO 4500 32 GB. Real 5090 numbers will be published once qualified.
-- **DGX Spark prefill speedup:** `3.62 s` 8K TTFT (`2,260 tok/s`) is **15.4× faster** than our initial `55.8 s` GB10 baseline.
+- **Exactness & parity (`30cfd50d8`):** Full-vocab 262,144-way **`KL = 1.525e-07`** vs reference logits (`top64 KL = 5.693e-08`, `655×` below `1e-4`); `3/3` exact MTP3 draft tokens; `4/4` accepted verify+rollback window; ALL 5/5 Tier A oracles + R2/R3/R4 kernels passed; `0/0 B` local-memory spills and `sm_120a` portability verified across all upgraded CUDA kernels (`cuda-xray check --arch sm_121a --target-arch sm_120a`).
+- **Determinism status (honest disclosure):** On unified `30cfd50d8`, plain greedy decode is **100% bit-exact** (`1/3` across 200 tokens at 8K even without `--deterministic-parity`, `1/3` at `P=128`, and `6/6` cross-process bit-exact on 8K under `--deterministic-parity`). Warm `--deterministic-parity` 8K MTP3 matched identically (`1/3` on first run and `2/2` warm reps on second run), while one cold-capture `rep0` differed on a single tie token at token 41; full cold-to-warm MTP3 capture parity remains tracked as a follow-up.
+- **Long context verified:** `128K` (`137.9 tok/s`) and `256K` (`194.3 tok/s`, `38.8 GiB` free VRAM) needle-in-a-haystack retrieval passed exact on RTX PRO 6000; `256K` 0-OOM execution verified on DGX Spark GB10 (`40.25 tok/s` plain with `63,216 MiB` / `61.7 GiB` free UMA; `58.47 tok/s` MTP3 with `60,670 MiB` / `59.2 GiB` free UMA on source branch).
+- **32 GB VRAM caveat (honest disclosure):** The `129.6 / 152.2 tok/s` 32 GB numbers were measured via **simulated VRAM cap** (`--vram-reserve-mib 65536`) on an RTX PRO 6000 (Gen5 PCIe host bandwidth), **not** yet on a physical RTX 5090 32 GB or RTX PRO 4500 32 GB.
 
 ---
 
@@ -144,11 +153,11 @@ All runs measured on **warm 8,192-token prompts**, `400` generated tokens, `temp
 ## For Coding Agents & Automation
 
 - **Machine-readable manifests:** [`ENGINE_PIN.json`](ENGINE_PIN.json) · [`aktor.json`](aktor.json) · [`receipts/README.md`](receipts/README.md)
-- **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `0ec719ed9` for every tier. The DGX Spark numbers were measured on `e4cffd88c`, which is an ancestor of `0ec719ed9`; the unified commit was then verified on the RTX PRO 6000.
+- **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `30cfd50d8` (parent `0ec719ed9`).
 
-| Tier | Engine branch | Commit | CUDA Arch |
-|---|---|---|---|
-| RTX PRO 6000 96 GB / simulated 32 GB cap | `nemochonk-nano-95b` | `0ec719ed9` | `sm_120` |
-| DGX Spark GB10 | `nemochonk-nano-95b` | `0ec719ed9` (Spark runs measured at `e4cffd88c`) | `sm_121` |
+| Tier | Engine branch | Commit | CUDA Arch | Verification Status |
+|---|---|---|---|---|
+| DGX Spark GB10 128 GB | `nemochonk-nano-95b` | `30cfd50d8` | `sm_121` | Unified GPU parity, Tier B KL (`1.525e-07`), and warm 8K plain/MTP3 verified |
+| RTX PRO 6000 96 GB / simulated 32 GB cap | `nemochonk-nano-95b` | `30cfd50d8` (PRO 6000 receipts measured on parent `0ec719ed9`) | `sm_120` | `0ec719ed9` hardware-verified; `30cfd50d8` static `sm_120a` portable (`0/0 B` spills) |
 
 - **Benchmark hygiene flags:** Always pass `--no-prefix-cache --prompt-cache 0` and `temperature=0` for reproducible warm 8K measurements, and disclose whether 32 GB results are physical hardware or `--vram-reserve-mib 65536` simulation.

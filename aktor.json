@@ -10,7 +10,7 @@
   ],
   "engine": {
     "name": "Basalt",
-    "version": "0ec719ed9"
+    "version": "30cfd50d8"
   },
   "quant": {
     "name": "MXFP4+MXFP8",
@@ -25,14 +25,14 @@
       "match": "RTX PRO 6000",
       "engine": {
         "name": "Basalt",
-        "version": "0ec719ed9"
+        "version": "30cfd50d8"
       }
     },
     {
       "match": "GB10",
       "engine": {
         "name": "Basalt",
-        "version": "0ec719ed9"
+        "version": "30cfd50d8"
       }
     }
   ]

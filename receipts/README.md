@@ -4,7 +4,25 @@ Equal collaborators: **Lasse (`@lasse_ai`)** & **Niklas Lenz (`@niklaslenz_ai`)*
 
 Copies of the run reports, with local paths, hostnames and internal worktree names replaced by placeholders. Numbers are unchanged.
 
-- [`PHASE4_UNIFIED_PRO6000_REPORT.md`](PHASE4_UNIFIED_PRO6000_REPORT.md) — unified `0ec719ed9` on RTX PRO 6000, simulated 32 GB offload, Tier A/B parity (`KL = 3.229e-07`).
-- [`SPARK1_GB10_REPORT.md`](SPARK1_GB10_REPORT.md) — `e4cffd88c` on DGX Spark GB10 128 GB (`33.6 / 53.4 tok/s`, `3.62 s` 8K TTFT, `96.1 / 117.5` c=4).
-- [`PHASE3_REPORT.md`](PHASE3_REPORT.md) — `128K` and `256K` exact needle-in-a-haystack verification.
+## Published Baseline Receipts
+
+- [`PHASE4_UNIFIED_PRO6000_REPORT.md`](PHASE4_UNIFIED_PRO6000_REPORT.md) — unified `0ec719ed9` on RTX PRO 6000 96 GB, simulated 32 GB offload, Tier A/B parity (`KL = 3.229e-07`).
+- [`SPARK1_GB10_REPORT.md`](SPARK1_GB10_REPORT.md) — initial DGX Spark GB10 128 GB baseline `e4cffd88c` (`33.6 / 53.4 tok/s`, `3.62 s` 8K TTFT, `96.1 / 117.5` c=4).
+- [`PHASE3_REPORT.md`](PHASE3_REPORT.md) — `128K` and `256K` exact needle-in-a-haystack verification on RTX PRO 6000.
 - [`PHASE2_REPORT.md`](PHASE2_REPORT.md) — initial pack conversion (`61,918,589,327` bytes) and resident baseline.
+
+## Verified Unified DGX Spark GB10 Upgrade (`30cfd50d8`)
+
+Single-binary unified verification on DGX Spark GB10 128 GB (`sm_121a`, `--tp 1`, `--no-prefix-cache --eos-ids 999999`, `temperature=0`, warm 8,192-token prompt, 1 warmup + 3 measured 200-token reps) plus CPU build, `9/9` CPU tests, `4/4` repo hygiene scripts, and `cuda-xray check --arch sm_121a --target-arch sm_120a` (`0/0 B` spills, `sm_120a: PASS`):
+
+- **Tier A + R2/R3/R4 GPU Parity:** ALL 5/5 Tier A oracles + R2/R3/R4 kernels passed.
+- **Tier B E2E Parity:** `top1 = 34`, `top64 KL = 5.693e-08`, **`262,144`-way `KL = 1.525e-07`** (`655×` below `1e-4`), `3/3` exact MTP3 (`[1073, 2731, 14852]`), `4/4` verify+rollback, `4510/4510` (100% VRAM hits).
+- **Warm 8K Plain (`c=1`):** **`1,291.9 ms` (`1.29 s`, `6,341.0 pp/s`, `2.80×` faster than `3.62 s`)**, **`42.49 tok/s`** decode (`+26.5%` vs `33.6 tok/s`), `64,398 MiB` (`62.9 GiB`) free UMA, `1/3` bit-exact across 200 tokens (all 4/4 reps including warmup identical).
+- **Warm 8K MTP3 (`c=1`):** **`1,328.7 ms` (`1.33 s`, `6,165.4 pp/s`)**, **`77.04 tok/s`** decode (`+44.3%` vs `53.4 tok/s`), `62,089 MiB` (`60.6 GiB`) free UMA.
+- **Determinism (`--deterministic-parity`, 64 tokens):** `P=128` plain **`1/3` bit-exact** (confirming the `dsa_sparse_mqa_tc_fp8_stage` invalid-slot SMEM zero-fill fix), `8K` plain **`1/3` bit-exact** (`6/6` cross-process identical), warm `8K` MTP3 matched across runs (`1/3` on first run and `2/2` warm reps on second run; one cold-capture `rep0` differed on a single tie token at tok 41 — tracked as a follow-up).
+
+### Orthogonal Source Branch Receipts Unified into `30cfd50d8`
+
+- **MoE `tile_m=256` + swapped `e4m3.e2m1` deterministic BF16 `W2` (zero `atomicAdd`):** `128K` prefill (`89,337` tok) `-1.171 s` (`5,112.5 pp/s`), `c=16` plain `313.0 tok/s` / MTP3 `287.9 tok/s`, `128K` plain decode `41.81 tok/s`, `262,144`-way `KL = 1.657e-07`.
+- **L2-resident `S=8` superchunk factored `GDP WY + Scan + o_norm` + fused `wide_residual`/`latent_rmsnorm`/`layernorm` MXFP8 quant chains:** `-91.45 ms` warm 8K plain TTFT (`+6.11%` GM ABBA under standing GB10 clock cap), `-1.409 s` full `128,000`-tok prefill, `+404 MiB` free UMA at 8K (`+495 MiB` at 128K; GDP scratch `446.7 MB -> 5.6 MB`), `262,144`-way `KL = 1.690e-07`.
+- **Determinism closure & `256K` 0-OOM:** `256K` 0-OOM plain (`40.25 tok/s`, `63,216 MiB` / `61.7 GiB` free UMA) and MTP3 (`58.47 tok/s`, `60,670 MiB` / `59.2 GiB` free UMA), `top64 KL = 7.683e-08`.
