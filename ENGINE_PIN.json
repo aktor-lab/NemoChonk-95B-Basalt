@@ -30,6 +30,58 @@
     "repo": "https://github.com/aktor-lab/basalt",
     "build_cmd": "cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON && cmake --build build",
     "pins": {
+      "calibrated_exl3_trunk_overlay": {
+        "commit": "35e0a5594",
+        "full_commit": "35e0a5594067cf0fe734131dc25f47d5bbc2686c",
+        "parent_commit": "30cfd50d8",
+        "arch": [
+          "sm_120a",
+          "sm_121a"
+        ],
+        "public_branch": "nemochonk-nano-95b",
+        "flag": "--trunk-overlay",
+        "huggingface_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt",
+        "verification_status": "verified_live_dgx_spark_gb10_sm121a_and_rtxpro6000_sm120a",
+        "overlays": {
+          "trunk_4bpw_head_mxfp8": {
+            "filename": "nemochonk_trunk_exl3_4.0bpw.ncto",
+            "bytes": 1699053888,
+            "size_gb": 1.7,
+            "sha256": "c659bd3ca390f64f0adc88deea6b5265b8f94ff2096732a45161ec93efbf0cf1",
+            "active_gb_per_tok": 3.59,
+            "full_vocab_kl_mean": 0.008755,
+            "top1_match_pct": 98.05,
+            "top5_inclusion_pct": 100.0
+          },
+          "trunk_4bpw_head_6bpw": {
+            "filename": "nemochonk_trunk_4.0bpw_head_6.0bpw.ncto",
+            "bytes": 2303564288,
+            "size_gb": 2.3,
+            "sha256": "b2170234e54cf60b9c4bea557472296ad97e44eff5c23a1bf617c7ebcb8eebca",
+            "active_gb_per_tok": 3.36,
+            "full_vocab_kl_mean": 0.009925,
+            "top1_match_pct": 98.05,
+            "top5_inclusion_pct": 100.0,
+            "recommended": true
+          },
+          "trunk_4bpw_head_4bpw": {
+            "filename": "nemochonk_trunk_4.0bpw_head_4.0bpw.ncto",
+            "bytes": 2102237696,
+            "size_gb": 2.1,
+            "sha256": "c1e0ab86e4751b5d112837cfb2f3559a8899089ac9eedb3022cfe1006b52c985",
+            "active_gb_per_tok": 3.16,
+            "full_vocab_kl_mean": 0.012442,
+            "top1_match_pct": 95.7,
+            "top5_inclusion_pct": 100.0
+          }
+        },
+        "quant_summary": {
+          "filename": "quant_summary.json",
+          "bytes": 11551,
+          "sha256": "c613638bdd1d317a0114d83f0e5c362e5f14b741c35892f84224d19ab3b4d1a2",
+          "mean_trunk_proxy_err": 0.0016723341730402682
+        }
+      },
       "unified_sm120_sm121a_spark_upgrade": {
         "commit": "30cfd50d8",
         "parent_commit": "0ec719ed9",
@@ -58,7 +110,7 @@
       }
     },
     "branch": "nemochonk-nano-95b",
-    "commit_sha": "30cfd50d8"
+    "commit_sha": "35e0a5594"
   },
   "receipts": {
     "verified_staging": {
@@ -159,6 +211,94 @@
           "mtp3_256k_mem_available_mib": 60670,
           "mtp3_256k_mem_available_gib": 59.2,
           "top64_kl_vs_ref": 7.683e-08
+        }
+      },
+      "dgx_spark_gb10_trunk_overlay": {
+        "commit": "35e0a5594",
+        "arch": "sm_121a",
+        "protocol": "paired ABBA 8K context, 400 generated tokens, --no-prefix-cache --prompt-cache 0, temperature=0",
+        "baseline_mxfp8": {
+          "active_gb_per_tok": 5.44,
+          "c1_8k_mtp3_tok_s": 62.56,
+          "c1_8k_mtp3_pass_s": 28.9,
+          "c1_8k_plain_tok_s": 38.92,
+          "c4_8k_mtp3_pure_tok_s": 133.76,
+          "c4_8k_plain_pure_tok_s": 108.99,
+          "needle_128k_exact": true,
+          "needle_89k_mtp3_tok_s": 69.64
+        },
+        "trunk_4bpw_head_mxfp8": {
+          "active_gb_per_tok": 3.59,
+          "c1_8k_mtp3_tok_s": 79.81,
+          "c1_8k_mtp3_pass_s": 36.61,
+          "c1_8k_plain_tok_s": 53.61,
+          "c4_8k_mtp3_pure_tok_s": 148.14,
+          "c4_8k_plain_pure_tok_s": 142.53,
+          "needle_128k_exact": true,
+          "needle_89k_mtp3_tok_s": 60.95
+        },
+        "trunk_4bpw_head_6bpw": {
+          "active_gb_per_tok": 3.36,
+          "c1_8k_mtp3_tok_s": 81.56,
+          "c1_8k_mtp3_pass_s": 37.98,
+          "c1_8k_plain_tok_s": 56.4,
+          "c4_8k_mtp3_pure_tok_s": 149.57,
+          "c4_8k_plain_pure_tok_s": 149.86,
+          "needle_128k_exact": true,
+          "needle_89k_mtp3_tok_s": 60.48
+        },
+        "trunk_4bpw_head_4bpw": {
+          "active_gb_per_tok": 3.16,
+          "c1_8k_mtp3_tok_s": 81.85,
+          "c1_8k_mtp3_pass_s": 39.8,
+          "c1_8k_plain_tok_s": 59.26,
+          "c4_8k_mtp3_pure_tok_s": 155.94,
+          "c4_8k_plain_pure_tok_s": 143.19,
+          "needle_128k_exact": true,
+          "needle_89k_mtp3_tok_s": 94.81
+        },
+        "overhead_note": "Marginal weight-reduction bandwidth reaches 234-263 GB/s (86%-96% of 273 GB/s LPDDR5X peak); absolute decode latency includes ~3.7 ms/tok fixed GB10 overhead (~2.6 ms/tok non-weight kernels + ~1.1 ms/tok EXL3 prep/Split-K launches)."
+      },
+      "rtxpro6000_96gb_trunk_overlay": {
+        "commit": "35e0a5594",
+        "arch": "sm_120a",
+        "power_limit_w": 600,
+        "protocol": "paired ABBA 8K context, 400 generated tokens, --no-prefix-cache --prompt-cache 0, temperature=0",
+        "baseline_mxfp8": {
+          "active_gb_per_tok": 5.44,
+          "c1_8k_mtp3_tok_s": 268.8,
+          "c1_8k_plain_tok_s": 201.43,
+          "c4_8k_mtp3_pure_tok_s": 572.37,
+          "c4_8k_plain_pure_tok_s": 480.31,
+          "full_vocab_kl_vs_ref": 1.567e-07
+        },
+        "trunk_4bpw_head_mxfp8": {
+          "active_gb_per_tok": 3.59,
+          "c1_8k_mtp3_tok_s": 287.29,
+          "c1_8k_plain_tok_s": 219.5,
+          "c4_8k_mtp3_pure_tok_s": 597.71,
+          "c4_8k_plain_pure_tok_s": 535.02,
+          "needle_128k_exact": true,
+          "needle_89k_mtp3_tok_s": 220.49,
+          "full_vocab_kl_mean": 0.008755
+        },
+        "trunk_4bpw_head_6bpw": {
+          "active_gb_per_tok": 3.36,
+          "c1_8k_mtp3_tok_s": 291.1,
+          "c1_8k_plain_tok_s": 225.65,
+          "c4_8k_mtp3_pure_tok_s": 583.66,
+          "c4_8k_plain_pure_tok_s": 547.57,
+          "needle_128k_exact": true,
+          "needle_89k_mtp3_tok_s": 289.16,
+          "full_vocab_kl_mean": 0.009925
+        },
+        "trunk_4bpw_head_4bpw": {
+          "active_gb_per_tok": 3.16,
+          "c1_8k_mtp3_tok_s": 304.85,
+          "c1_8k_plain_tok_s": 231.52,
+          "needle_128k_exact": true,
+          "needle_89k_mtp3_tok_s": 237.04,
+          "full_vocab_kl_mean": 0.012442
         }
       }
     }
