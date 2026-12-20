@@ -4,6 +4,11 @@ Equal collaborators: **Lasse (`@lasse_ai`)** & **Niklas Lenz (`@niklaslenz_ai`)*
 
 Copies of the run reports, with local paths, hostnames, and internal job identifiers replaced by placeholders. Numbers are unchanged.
 
+## Unified 5-Lane Blackwell Optimization Receipts (`301ef7153`)
+
+- [`UNIFIED_5LANE_PRO6000_REPORT.md`](UNIFIED_5LANE_PRO6000_REPORT.md) - RTX PRO 6000 Blackwell (`sm_120a`, 600 W, 100% VRAM resident) paired palindromic 8K ABBA benchmarks vs `35e0a5594` (`PLAIN c=1`: `226.20 -> 265.49 tok/s` `t4h6`, `231.72 -> 275.40 tok/s` `t4h4`; `MTP-3 c=1`: `295.52 -> 347.65` `t4h6` prose, `308.39 -> 363.22` `t4h4` prose, `295.02 -> 377.94` code pure, `361.94 -> 441.94` JSON pure; `c=4`: `672.79` pure PLAIN, `761.19` pure / `751.70` 3-slot floor MTP-3 prose, `738.92` pure MTP-3 mixed), 128K needle PASS (`16,061.5 pp/s`), 262,144-way E2E `KL = 3.492e-09` vs prior lane (`1.567e-07` vs BF16 ref), GPU parity, `25/25` `cuda-xray` `sm_120a -> sm_121a` `0/0 B` spills `PORTABLE`, `5/5` CPU CTests, `4/4` repo hygiene checks, and CPU-only `sm_121a` compile verification (live 1x DGX Spark rerun pending).
+- [`UNIFIED_5LANE_PRO6000_SUMMARY.json`](UNIFIED_5LANE_PRO6000_SUMMARY.json) - sanitized machine-readable summary of paired ABBA metrics, 128K needle checks, E2E KL parity, and `25/25` static portability results.
+
 ## Calibrated EXL3 Trunk & Head Overlay Receipts (`35e0a5594`)
 
 - [`DGX_SPARK_GB10_OVERLAY_REPORT.md`](DGX_SPARK_GB10_OVERLAY_REPORT.md) - live 1x DGX Spark GB10 (`sm_121a`) ABBA 8K benchmarks (`MTP-3`: `62.6 -> 81.9 tok/s`, `94.8 tok/s` at 89K ctx, `155.9 tok/s` pure decode at `c=4`; `Plain`: `38.9 -> 59.3 tok/s`, `149.9 tok/s` at `c=4`), 128K needle exact (`4/4`), GPU parity (`0.00e+00` invariance), and honest `~3.7 ms/tok` fixed GB10 overhead breakdown.

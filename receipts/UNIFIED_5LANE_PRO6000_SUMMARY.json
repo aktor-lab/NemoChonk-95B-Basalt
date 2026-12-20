@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-20",
+  "collaborators": [
+    "Lasse (@lasse_ai)",
+    "Niklas Lenz (@niklaslenz_ai)"
+  ],
+  "engine_repo": "https://github.com/aktor-lab/basalt",
+  "engine_branch": "nemochonk-nano-95b",
+  "unified_commit": "301ef71534202f3920c29d98b69d40d669877648",
+  "baseline_commit": "35e0a5594067cf0fe734131dc25f47d5bbc2686c",
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+    "arch": "sm_120a",
+    "power_limit_w": 600,
+    "clocks_mhz": {
+      "graphics": 3090,
+      "memory": 14001
+    },
+    "placement": "100% VRAM resident (512/512 experts/layer, 0 offloaded)"
+  },
+  "protocol": "8K paired palindromic ABBA (A1-B1-B2-A2), 400 generated tokens, --no-prefix-cache --prompt-cache 0 --max-context 16384 --no-mtp-adaptive, temperature=0",
+  "abba_vs_35e0a5594": {
+    "plain_c1_t4h6": {
+      "base_tok_s": 226.2,
+      "unified_tok_s": 265.49,
+      "delta_pct": 17.37,
+      "base_ms_per_rd": 4.421,
+      "unified_ms_per_rd": 3.767,
+      "base_pf_ms": 403.4,
+      "unified_pf_ms": 396.5
+    },
+    "plain_c1_t4h4": {
+      "base_tok_s": 231.72,
+      "unified_tok_s": 275.4,
+      "delta_pct": 18.85,
+      "base_ms_per_rd": 4.315,
+      "unified_ms_per_rd": 3.631,
+      "base_pf_ms": 405.4,
+      "unified_pf_ms": 398.9
+    },
+    "mtp3_c1_t4h6_prose": {
+      "base_tok_s": 295.52,
+      "unified_tok_s": 347.65,
+      "delta_pct": 17.64,
+      "base_ms_per_rd": 7.221,
+      "unified_ms_per_rd": 6.077,
+      "pass_rate_delta_pct": 18.83,
+      "base_tau": 2.122,
+      "unified_tau": 2.099
+    },
+    "mtp3_c1_t4h4_prose": {
+      "base_tok_s": 308.39,
+      "unified_tok_s": 363.22,
+      "delta_pct": 17.78,
+      "base_ms_per_rd": 7.22,
+      "unified_ms_per_rd": 5.913,
+      "pass_rate_delta_pct": 22.1,
+      "base_tau": 2.235,
+      "unified_tau": 2.151
+    },
+    "mtp3_c1_t4h6_code_pure": {
+      "suffix_draft": 0,
+      "base_tok_s": 295.02,
+      "unified_tok_s": 377.94,
+      "delta_pct": 28.11,
+      "base_ms_per_rd": 7.066,
+      "unified_ms_per_rd": 5.927,
+      "pass_rate_delta_pct": 19.24,
+      "base_tau": 2.085,
+      "unified_tau": 2.241
+    },
+    "mtp3_c1_t4h6_json_pure": {
+      "suffix_draft": 0,
+      "base_tok_s": 361.94,
+      "unified_tok_s": 441.94,
+      "delta_pct": 22.1,
+      "base_ms_per_rd": 7.915,
+      "unified_ms_per_rd": 6.69,
+      "pass_rate_delta_pct": 18.32,
+      "base_tau": 2.865,
+      "unified_tau": 2.955
+    },
+    "c4_plain_t4h6": {
+      "base_pure_tok_s": 548.05,
+      "unified_pure_tok_s": 672.79,
+      "pure_delta_pct": 22.76,
+      "base_wall_tok_s": 387.11,
+      "unified_wall_tok_s": 447.69,
+      "wall_delta_pct": 15.65
+    },
+    "c4_mtp3_t4h6_prose": {
+      "base_pure_tok_s": 581.95,
+      "unified_pure_tok_s": 761.19,
+      "pure_delta_pct": 30.8,
+      "conservative_3slot_floor_pure_tok_s": 751.7,
+      "conservative_3slot_floor_delta_pct": 29.17,
+      "base_wall_tok_s": 387.46,
+      "unified_wall_tok_s": 466.34,
+      "wall_delta_pct": 20.36
+    },
+    "c4_mtp3_t4h6_mixed": {
+      "base_pure_tok_s": 536.4,
+      "unified_pure_tok_s": 738.92,
+      "pure_delta_pct": 37.75,
+      "base_wall_tok_s": 329.44,
+      "unified_wall_tok_s": 400.48,
+      "wall_delta_pct": 21.56
+    }
+  },
+  "needle_128k": {
+    "needle": "8492-ALPHA-9173",
+    "t4h6": {
+      "pass": true,
+      "prefill_ms": 5562.2,
+      "prefill_pp_s": 16061.5,
+      "decode_tok_s": 262.3
+    },
+    "t4h4": {
+      "pass": true,
+      "prefill_ms": 5569.8,
+      "prefill_pp_s": 16039.5,
+      "decode_tok_s": 341.15
+    }
+  },
+  "quality_and_portability": {
+    "e2e_262144way_kl_vs_prior_lane": 3.492e-09,
+    "e2e_262144way_kl_vs_bf16_ref": 1.567e-07,
+    "top1_token": 34,
+    "mtp3_tokens": [1073, 2731, 14852],
+    "verify_rollback": "4/4",
+    "gpu_parity_suite": "PASS",
+    "cuda_xray_sm120a_to_sm121a": {
+      "checked_entries": 25,
+      "portable_entries": 25,
+      "local_spills_bytes": "0/0"
+    },
+    "cpu_ctests": "5/5",
+    "repo_hygiene_checks": "4/4",
+    "cpu_only_sm120a_compile": "PASS",
+    "cpu_only_sm121a_compile": "PASS",
+    "dgx_spark_live_rerun_pending": true
+  }
+}

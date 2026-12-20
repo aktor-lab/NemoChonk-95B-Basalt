@@ -30,6 +30,21 @@
     "repo": "https://github.com/aktor-lab/basalt",
     "build_cmd": "cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON && cmake --build build",
     "pins": {
+      "unified_5lane_blackwell_opt": {
+        "commit": "301ef7153",
+        "full_commit": "301ef71534202f3920c29d98b69d40d669877648",
+        "parent_commit": "35e0a5594",
+        "arch": [
+          "sm_120a",
+          "sm_121a"
+        ],
+        "public_branch": "nemochonk-nano-95b",
+        "flag": "--trunk-overlay",
+        "huggingface_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt",
+        "verification_status": "verified_live_rtxpro6000_sm120a_and_sm121a_compile_plus_static_portability",
+        "dgx_spark_gb10_live_rerun_pending": true,
+        "note": "Unifies five Blackwell optimization lanes on top of 35e0a5594 (EXL3 prep fusion + 8-warp GEMM + balanced Split-K + FP16x2 dequant; Blackwell PDL MXFP4 MoE W1/W2/reduce + unified 2-half W2 + PDL reduce+RMSNorm; warp-pair FWHT128 + fused T=2..16 K2=8 + K2=12 LM head prefetch; wide-GPU 131072 draft vocab + tuned MTP-3 gates + T<=8 batch depth cap + split-32 float4 argmax; single-launch GDP megakernel + DSA/TopK/norm/softmax fusions + graphed MTP KV advance). CPU-only sm_121a build and 25/25 static portability checks pass; live 1x DGX Spark rerun is pending update (existing live Spark numbers remain pinned to 35e0a5594)."
+      },
       "calibrated_exl3_trunk_overlay": {
         "commit": "35e0a5594",
         "full_commit": "35e0a5594067cf0fe734131dc25f47d5bbc2686c",
@@ -110,7 +125,7 @@
       }
     },
     "branch": "nemochonk-nano-95b",
-    "commit_sha": "35e0a5594"
+    "commit_sha": "301ef7153"
   },
   "receipts": {
     "verified_staging": {
@@ -299,6 +314,112 @@
           "needle_128k_exact": true,
           "needle_89k_mtp3_tok_s": 237.04,
           "full_vocab_kl_mean": 0.012442
+        }
+      },
+      "rtxpro6000_96gb_unified_5lane": {
+        "commit": "301ef7153",
+        "full_commit": "301ef71534202f3920c29d98b69d40d669877648",
+        "baseline_commit": "35e0a5594",
+        "arch": "sm_120a",
+        "power_limit_w": 600,
+        "placement": "100% VRAM resident (512/512 experts/layer, 0 offloaded)",
+        "protocol": "8K paired palindromic ABBA (A1-B1-B2-A2), 400 generated tokens, --no-prefix-cache --prompt-cache 0 --max-context 16384 --no-mtp-adaptive, temperature=0",
+        "plain_c1_t4h6": {
+          "baseline_tok_s": 226.2,
+          "unified_tok_s": 265.49,
+          "delta_pct": 17.37,
+          "baseline_ms_per_rd": 4.421,
+          "unified_ms_per_rd": 3.767
+        },
+        "plain_c1_t4h4": {
+          "baseline_tok_s": 231.72,
+          "unified_tok_s": 275.4,
+          "delta_pct": 18.85,
+          "baseline_ms_per_rd": 4.315,
+          "unified_ms_per_rd": 3.631
+        },
+        "mtp3_c1_t4h6_prose": {
+          "baseline_tok_s": 295.52,
+          "unified_tok_s": 347.65,
+          "delta_pct": 17.64,
+          "baseline_ms_per_rd": 7.221,
+          "unified_ms_per_rd": 6.077,
+          "pass_rate_delta_pct": 18.83
+        },
+        "mtp3_c1_t4h4_prose": {
+          "baseline_tok_s": 308.39,
+          "unified_tok_s": 363.22,
+          "delta_pct": 17.78,
+          "baseline_ms_per_rd": 7.22,
+          "unified_ms_per_rd": 5.913,
+          "pass_rate_delta_pct": 22.1
+        },
+        "mtp3_c1_t4h6_code_pure": {
+          "suffix_draft": 0,
+          "baseline_tok_s": 295.02,
+          "unified_tok_s": 377.94,
+          "delta_pct": 28.11,
+          "baseline_ms_per_rd": 7.066,
+          "unified_ms_per_rd": 5.927,
+          "pass_rate_delta_pct": 19.24
+        },
+        "mtp3_c1_t4h6_json_pure": {
+          "suffix_draft": 0,
+          "baseline_tok_s": 361.94,
+          "unified_tok_s": 441.94,
+          "delta_pct": 22.1,
+          "baseline_ms_per_rd": 7.915,
+          "unified_ms_per_rd": 6.69,
+          "pass_rate_delta_pct": 18.32
+        },
+        "c4_plain_t4h6": {
+          "baseline_pure_tok_s": 548.05,
+          "unified_pure_tok_s": 672.79,
+          "pure_delta_pct": 22.76,
+          "baseline_wall_tok_s": 387.11,
+          "unified_wall_tok_s": 447.69,
+          "wall_delta_pct": 15.65
+        },
+        "c4_mtp3_t4h6_prose": {
+          "baseline_pure_tok_s": 581.95,
+          "unified_pure_tok_s": 761.19,
+          "pure_delta_pct": 30.8,
+          "conservative_3slot_floor_pure_tok_s": 751.7,
+          "conservative_3slot_floor_delta_pct": 29.17,
+          "baseline_wall_tok_s": 387.46,
+          "unified_wall_tok_s": 466.34,
+          "wall_delta_pct": 20.36
+        },
+        "c4_mtp3_t4h6_mixed": {
+          "baseline_pure_tok_s": 536.4,
+          "unified_pure_tok_s": 738.92,
+          "pure_delta_pct": 37.75,
+          "baseline_wall_tok_s": 329.44,
+          "unified_wall_tok_s": 400.48,
+          "wall_delta_pct": 21.56
+        },
+        "needle_128k": {
+          "needle": "8492-ALPHA-9173",
+          "t4h6_exact": true,
+          "t4h6_prefill_pp_s": 16061.5,
+          "t4h6_decode_tok_s": 262.3,
+          "t4h4_exact": true,
+          "t4h4_prefill_pp_s": 16039.5,
+          "t4h4_decode_tok_s": 341.15
+        },
+        "quality_and_portability": {
+          "full_vocab_kl_vs_prior_lane": 3.492e-09,
+          "full_vocab_kl_vs_bf16_ref": 1.567e-07,
+          "top1_match": true,
+          "mtp3_exact": "3/3",
+          "verify_rollback_exact": "4/4",
+          "cuda_xray_sm120a_to_sm121a_portable": "25/25",
+          "cuda_xray_local_spills_bytes": "0/0",
+          "cpu_ctests": "5/5",
+          "repo_hygiene_checks": "4/4",
+          "sm121a_cpu_compile_verified": true,
+          "dgx_spark_live_rerun_pending": true,
+          "greedy_sha_note": "Plain c=1 is 12/12 deterministic on 301ef7153, with an expected deterministic FP32 reduction-tree shift on greedy 400-token SHA from vectorized 384-thread norms and the GDP megakernel (262,144-way KL = 3.492e-09 vs prior lane, 1.567e-07 vs BF16 reference)."
         }
       }
     }
