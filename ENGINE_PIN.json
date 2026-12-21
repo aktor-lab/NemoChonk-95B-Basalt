@@ -30,6 +30,21 @@
     "repo": "https://github.com/aktor-lab/basalt",
     "build_cmd": "cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON && cmake --build build",
     "pins": {
+      "wave2_2stage_lmhead_and_highbatch": {
+        "commit": "b95c6b305",
+        "full_commit": "b95c6b30590298650c3b3be8f969ebb914f315c6",
+        "parent_commit": "301ef7153",
+        "arch": [
+          "sm_120a",
+          "sm_121a"
+        ],
+        "public_branch": "nemochonk-nano-95b",
+        "flag": "--trunk-overlay",
+        "huggingface_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt",
+        "verification_status": "verified_live_rtxpro6000_sm120a_and_sm121a_compile_plus_static_portability",
+        "dgx_spark_gb10_live_rerun_pending": true,
+        "note": "Adds lossless 2-stage 1-bit coarse-to-fine EXL3 target LM head (108.0 MiB shadow, +108-132 MiB extra VRAM, 2.24x-3.89x faster target LM head, 100.0% standalone recall 2560/2560, 0/2560 Plain greedy mismatches, automatic bypass + lazy copy_logits fallback) and replaces the 61 KiB dynamic-SMEM B>8 Q8_0 draft screen path with 2-pass static B<=8 dispatch (2.0x faster at c=16). CPU-only sm_120a/sm_121a compile, 5/5 CPU CTests, 4/4 hygiene checks, and static portability pass; live 1x DGX Spark sm_121a rerun remains pending (existing live Spark numbers stay pinned to 35e0a5594)."
+      },
       "unified_5lane_blackwell_opt": {
         "commit": "301ef7153",
         "full_commit": "301ef71534202f3920c29d98b69d40d669877648",
@@ -125,7 +140,7 @@
       }
     },
     "branch": "nemochonk-nano-95b",
-    "commit_sha": "301ef7153"
+    "commit_sha": "b95c6b305"
   },
   "receipts": {
     "verified_staging": {
@@ -420,6 +435,101 @@
           "sm121a_cpu_compile_verified": true,
           "dgx_spark_live_rerun_pending": true,
           "greedy_sha_note": "Plain c=1 is 12/12 deterministic on 301ef7153, with an expected deterministic FP32 reduction-tree shift on greedy 400-token SHA from vectorized 384-thread norms and the GDP megakernel (262,144-way KL = 3.492e-09 vs prior lane, 1.567e-07 vs BF16 reference)."
+        }
+      },
+      "rtxpro6000_96gb_wave2": {
+        "commit": "b95c6b305",
+        "full_commit": "b95c6b30590298650c3b3be8f969ebb914f315c6",
+        "baseline_commit": "301ef7153",
+        "arch": "sm_120a",
+        "power_limit_w": 600,
+        "placement": "100% VRAM resident",
+        "protocol": "8K paired palindromic ABBA (A1-B1-B2-A2), --no-prefix-cache --prompt-cache 0 --max-context 16384 --no-mtp-adaptive, temperature=0",
+        "target_lmhead_speedup_range": "2.24x-3.89x",
+        "target_lmhead_shadow_mib": 108.0,
+        "extra_vram_mib_range": [
+          108,
+          132
+        ],
+        "standalone_recall_tokens": "2560/2560 (100.0%)",
+        "plain_greedy_mismatches": "0/2560",
+        "q80_draft_screen_c16_us": {
+          "baseline": "742-747",
+          "wave2": "370-373",
+          "speedup": "2.0x"
+        },
+        "plain_c1_t4h6": {
+          "baseline_tok_s": 264.81,
+          "wave2_tok_s": 287.71,
+          "delta_pct": 8.65,
+          "baseline_ms_per_rd": 3.776,
+          "wave2_ms_per_rd": 3.476,
+          "delta_ms_pct": -7.96
+        },
+        "mtp3_c1_t4h6": {
+          "baseline_tok_s": 388.36,
+          "wave2_tok_s": 407.03,
+          "delta_pct": 4.81,
+          "baseline_ms_per_rd": 6.29,
+          "wave2_ms_per_rd": 6.078,
+          "delta_ms_pct": -3.37
+        },
+        "mtp3_c16_t4h6": {
+          "baseline_tok_s": 1368.76,
+          "wave2_tok_s": 1440.8,
+          "delta_pct": 5.26,
+          "baseline_ms_per_rd": 16.349,
+          "wave2_ms_per_rd": 15.531,
+          "delta_ms_pct": -5.0
+        },
+        "plain_c1_t4h4": {
+          "baseline_tok_s": 274.15,
+          "wave2_tok_s": 287.29,
+          "delta_pct": 4.79,
+          "baseline_ms_per_rd": 3.647,
+          "wave2_ms_per_rd": 3.481,
+          "delta_ms_pct": -4.58
+        },
+        "mtp3_c1_t4h4": {
+          "baseline_tok_s": 407.65,
+          "wave2_tok_s": 407.91,
+          "delta_pct": 0.06,
+          "baseline_ms_per_rd": 6.361,
+          "wave2_ms_per_rd": 6.036,
+          "delta_ms_pct": -5.12,
+          "note": "Pre-existing c=1 MTP-3 greedy self-nondeterminism shifted tau (2.591 -> 2.462) while ms/rd dropped -5.12%."
+        },
+        "plain_c16_t4h4": {
+          "baseline_tok_s": 1829.84,
+          "wave2_tok_s": 1868.07,
+          "delta_pct": 2.09,
+          "baseline_ms_per_rd": 8.744,
+          "wave2_ms_per_rd": 8.565,
+          "delta_ms_pct": -2.05
+        },
+        "mtp3_c16_t4h4": {
+          "baseline_tok_s": 1424.83,
+          "wave2_tok_s": 1495.3,
+          "delta_pct": 4.95,
+          "baseline_ms_per_rd": 15.706,
+          "wave2_ms_per_rd": 14.965,
+          "delta_ms_pct": -4.71
+        },
+        "needle_128k": {
+          "needle": "8492-ALPHA-9173",
+          "t4h6_exact": true,
+          "t4h6_decode_tok_s": 360.63,
+          "t4h4_exact": true,
+          "t4h4_decode_tok_s": 340.18,
+          "t4h4_exact_sha_match": true
+        },
+        "quality_and_portability": {
+          "cuda_xray_sm120a_to_sm121a_portable": "PASS (0/0 B spills)",
+          "cpu_ctests_sm120a": "5/5",
+          "cpu_ctests_sm121a": "5/5",
+          "repo_hygiene_checks": "4/4",
+          "sm121a_cpu_compile_verified": true,
+          "dgx_spark_live_rerun_pending": true
         }
       }
     }

@@ -1,0 +1,189 @@
+{
+  "title": "NemoChonk-Nano-95B Wave-2: 2-Stage 262K EXL3 Target LM Head & High-Batch Q8_0 Screen",
+  "date": "2026-12-21",
+  "authors": [
+    "Lasse (@lasse_ai)",
+    "Niklas Lenz (@niklaslenz_ai)"
+  ],
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+    "arch": "sm_120a",
+    "target_portability_arch": "sm_121a",
+    "power_limit_w": 600.0,
+    "vram_total_mib": 97887,
+    "placement": "100% VRAM resident"
+  },
+  "engine": {
+    "repo": "https://github.com/aktor-lab/basalt",
+    "branch": "nemochonk-nano-95b",
+    "base_commit": "301ef71534202f3920c29d98b69d40d669877648",
+    "commit": "b95c6b30590298650c3b3be8f969ebb914f315c6",
+    "short_commit": "b95c6b305",
+    "dgx_spark_gb10_live_rerun_pending": true
+  },
+  "design": {
+    "target_lmhead_screen": {
+      "shadow_bytes": 113246208,
+      "shadow_mib": 108.0,
+      "top_blocks": 48,
+      "exact_rows_per_token": 6144,
+      "max_tokens": 64,
+      "peak_extra_vram_mib_range": [
+        108,
+        132
+      ],
+      "vram_budget_mib": 160,
+      "auto_bypass": [
+        "non-greedy",
+        "r.logits!=nullptr",
+        "logit_bias",
+        "penalty_last_n>0",
+        "tp>1",
+        "T>64"
+      ],
+      "lazy_copy_logits_fallback": true
+    },
+    "high_batch_q80_screen": {
+      "file": "src/kernels/cuda/q80_screen.cu",
+      "change": "Replace 61 KiB dynamic-SMEM 1-CTA/SM B>8 kernel with 2-pass static B<=8 dispatch (2.0x faster at c=16)"
+    }
+  },
+  "recall_audit": {
+    "total_tokens": 2560,
+    "t4h6": {
+      "tokens": 1280,
+      "median_rank": 0,
+      "p90": 1,
+      "p95": 2,
+      "p99": 5,
+      "max_rank": 23,
+      "recall_m48_pct": 100.0,
+      "misses_m48": 0,
+      "batch_invariance": "PASS"
+    },
+    "t4h4": {
+      "tokens": 1280,
+      "median_rank": 0,
+      "p90": 1,
+      "p95": 2,
+      "p99": 4,
+      "max_rank": 17,
+      "recall_m48_pct": 100.0,
+      "misses_m48": 0,
+      "batch_invariance": "PASS"
+    }
+  },
+  "gates": {
+    "repo_hygiene_4of4": "PASS",
+    "cpu_ctests_sm120a": "5/5 PASS",
+    "cpu_ctests_sm121a": "5/5 PASS",
+    "cuda_xray_check_sm120a_sm121a": {
+      "status": "PASS",
+      "exl3_lmhead_screen": {
+        "verdict": "GO_TO_GPU",
+        "spills": "0/0 B",
+        "sync": "VERIFIED_LITMUS_CLEAN",
+        "portability": "PORTABLE",
+        "warnings": 0
+      },
+      "exl3_linear": {
+        "verdict": "GO_TO_GPU",
+        "spills": "0/0 B",
+        "sync": "VERIFIED_LITMUS_CLEAN",
+        "portability": "PORTABLE"
+      },
+      "q80_screen": {
+        "verdict": "GO_TO_GPU",
+        "spills": "0/0 B",
+        "sync": "VERIFIED_LITMUS_CLEAN",
+        "portability": "PORTABLE"
+      }
+    },
+    "gpu_parity_test": "PASS",
+    "greedy_token_parity_plain": {
+      "t4h6": {
+        "tokens": 1280,
+        "mismatches": 0,
+        "passed": true
+      },
+      "t4h4": {
+        "tokens": 1280,
+        "mismatches": 0,
+        "passed": true
+      },
+      "note_preexisting_c1_mtp3_self_nondeterminism": "Baseline 301ef7153 c=1 MTP-3 produced 174/1280 self-mismatches across consecutive runs on t4h6; Plain greedy had 0/2560 mismatches and all 12 Plain/batched ABBA cells matched SHAs 100%."
+    },
+    "needle_128k": {
+      "expected": "8492-ALPHA-9173",
+      "t4h6": {
+        "found": true,
+        "base_tps": 239.76,
+        "cand_tps": 360.63,
+        "vram_delta_mib": 108
+      },
+      "t4h4": {
+        "found": true,
+        "base_tps": 329.67,
+        "cand_tps": 340.18,
+        "vram_delta_mib": 108,
+        "exact_sha_match": true
+      }
+    }
+  },
+  "nsys_kernel_attribution_us": {
+    "t4h6_plain_c1": {
+      "base_lmhead_argmax": 382.4,
+      "cand_lmhead": 111.1,
+      "speedup": 3.44
+    },
+    "t4h6_mtp3_c8": {
+      "base_lmhead_argmax": 413.2,
+      "cand_lmhead": 142.5,
+      "speedup": 2.9,
+      "base_q80": 191.0,
+      "cand_q80": 190.8
+    },
+    "t4h6_mtp3_c16": {
+      "base_lmhead_argmax": 799.6,
+      "cand_lmhead": 205.5,
+      "speedup": 3.89,
+      "base_q80": 742.1,
+      "cand_q80": 370.1
+    },
+    "t4h4_plain_c1": {
+      "base_lmhead_argmax": 251.8,
+      "cand_lmhead": 107.6,
+      "speedup": 2.34
+    },
+    "t4h4_mtp3_c8": {
+      "base_lmhead_argmax": 308.1,
+      "cand_lmhead": 137.5,
+      "speedup": 2.24,
+      "base_q80": 184.9,
+      "cand_q80": 190.1
+    },
+    "t4h4_mtp3_c16": {
+      "base_lmhead_argmax": 597.2,
+      "cand_lmhead": 184.2,
+      "speedup": 3.24,
+      "base_q80": 747.3,
+      "cand_q80": 373.0
+    }
+  },
+  "abba_results": [
+    {"cell": "t4h6-PLAIN-c1", "base_tps": 264.81, "cand_tps": 287.71, "delta_tps_pct": 8.65, "base_ms_rd": 3.776, "cand_ms_rd": 3.476, "delta_ms_pct": -7.96, "base_tau": 1.0, "cand_tau": 1.0, "vram_delta_mib": 112, "sha_match": true},
+    {"cell": "t4h6-MTP3-c1", "base_tps": 388.36, "cand_tps": 407.03, "delta_tps_pct": 4.81, "base_ms_rd": 6.29, "cand_ms_rd": 6.078, "delta_ms_pct": -3.37, "base_tau": 2.444, "cand_tau": 2.472, "vram_delta_mib": 112, "sha_match": false},
+    {"cell": "t4h6-MTP3-c4", "base_tps": 701.62, "cand_tps": 710.39, "delta_tps_pct": 1.25, "base_ms_rd": 8.031, "cand_ms_rd": 7.931, "delta_ms_pct": -1.25, "base_tau": 1.441, "cand_tau": 1.441, "vram_delta_mib": 118, "sha_match": true},
+    {"cell": "t4h6-PLAIN-c8", "base_tps": 1114.87, "cand_tps": 1155.85, "delta_tps_pct": 3.68, "base_ms_rd": 7.175, "cand_ms_rd": 6.921, "delta_ms_pct": -3.54, "base_tau": 1.0, "cand_tau": 1.0, "vram_delta_mib": 116, "sha_match": true},
+    {"cell": "t4h6-MTP3-c8", "base_tps": 1046.46, "cand_tps": 1065.71, "delta_tps_pct": 1.84, "base_ms_rd": 10.871, "cand_ms_rd": 10.648, "delta_ms_pct": -2.05, "base_tau": 1.444, "cand_tau": 1.444, "vram_delta_mib": 116, "sha_match": true, "note": "confirmed with n_warm=3"},
+    {"cell": "t4h6-PLAIN-c16", "base_tps": 1726.36, "cand_tps": 1776.06, "delta_tps_pct": 2.88, "base_ms_rd": 9.268, "cand_ms_rd": 9.009, "delta_ms_pct": -2.79, "base_tau": 1.0, "cand_tau": 1.0, "vram_delta_mib": 116, "sha_match": true},
+    {"cell": "t4h6-MTP3-c16", "base_tps": 1368.76, "cand_tps": 1440.8, "delta_tps_pct": 5.26, "base_ms_rd": 16.349, "cand_ms_rd": 15.531, "delta_ms_pct": -5.0, "base_tau": 1.439, "cand_tau": 1.439, "vram_delta_mib": 120, "sha_match": true},
+    {"cell": "t4h4-PLAIN-c1", "base_tps": 274.15, "cand_tps": 287.29, "delta_tps_pct": 4.79, "base_ms_rd": 3.647, "cand_ms_rd": 3.481, "delta_ms_pct": -4.58, "base_tau": 1.0, "cand_tau": 1.0, "vram_delta_mib": 112, "sha_match": true},
+    {"cell": "t4h4-MTP3-c1", "base_tps": 407.65, "cand_tps": 407.91, "delta_tps_pct": 0.06, "base_ms_rd": 6.361, "cand_ms_rd": 6.036, "delta_ms_pct": -5.12, "base_tau": 2.591, "cand_tau": 2.462, "vram_delta_mib": 110, "sha_match": false},
+    {"cell": "t4h4-MTP3-c4", "base_tps": 737.45, "cand_tps": 745.09, "delta_tps_pct": 1.04, "base_ms_rd": 7.78, "cand_ms_rd": 7.71, "delta_ms_pct": -0.9, "base_tau": 1.448, "cand_tau": 1.455, "vram_delta_mib": 116, "sha_match": true},
+    {"cell": "t4h4-PLAIN-c8", "base_tps": 1195.67, "cand_tps": 1223.01, "delta_tps_pct": 2.29, "base_ms_rd": 6.691, "cand_ms_rd": 6.542, "delta_ms_pct": -2.23, "base_tau": 1.0, "cand_tau": 1.0, "vram_delta_mib": 116, "sha_match": true},
+    {"cell": "t4h4-MTP3-c8", "base_tps": 1100.84, "cand_tps": 1118.52, "delta_tps_pct": 1.61, "base_ms_rd": 10.401, "cand_ms_rd": 10.291, "delta_ms_pct": -1.05, "base_tau": 1.454, "cand_tau": 1.454, "vram_delta_mib": 114, "sha_match": true},
+    {"cell": "t4h4-PLAIN-c16", "base_tps": 1829.84, "cand_tps": 1868.07, "delta_tps_pct": 2.09, "base_ms_rd": 8.744, "cand_ms_rd": 8.565, "delta_ms_pct": -2.05, "base_tau": 1.0, "cand_tau": 1.0, "vram_delta_mib": 116, "sha_match": true},
+    {"cell": "t4h4-MTP3-c16", "base_tps": 1424.83, "cand_tps": 1495.3, "delta_tps_pct": 4.95, "base_ms_rd": 15.706, "cand_ms_rd": 14.965, "delta_ms_pct": -4.71, "base_tau": 1.455, "cand_tau": 1.446, "vram_delta_mib": 132, "sha_match": true}
+  ]
+}

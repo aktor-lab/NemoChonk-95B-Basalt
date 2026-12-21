@@ -24,6 +24,33 @@ Ships as a **single `.basalt` pack** (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `
 
 ---
 
+## Wave-2 Target LM Head & High-Batch Update (Commit `b95c6b305`)
+
+Commit `b95c6b305` on [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) (`nemochonk-nano-95b`, parent `301ef7153`) adds two Blackwell (`sm_120a` / `sm_121a`) optimizations on top of the unified 5-lane release (100% compatible with the published `t4h6` and `t4h4` `.ncto` overlays and lossless MXFP8 pack):
+
+1. **Lossless 2-stage 1-bit coarse-to-fine EXL3 target LM head (`2.24x-3.89x` faster):** packs a `108.0 MiB` 1-bit sign + per-128-col FP16 L1-scale shadow at model load time (`+108..132 MiB` extra VRAM across `c=1..16` and `128K`), screens per-128-row block maxima via Blackwell 256-bit `L1::no_allocate.L2::evict_first.v8.u32` streaming, selects the exact deterministic top-48 blocks per token (`6,144` exact rows/token), and runs bit-identical EXL3 block refinement directly into `d_picks_` inside the trunk CUDA Graph (`100.0%` standalone recall `2,560/2,560`, `0/2,560` Plain greedy mismatches). Automatically bypasses to exact full EXL3 logits for non-greedy sampling, `r.logits != nullptr`, logit bias, `penalty_last_n > 0`, `TP > 1`, or `T > 64`, with lazy exact full-logit fallback in `copy_logits()`.
+2. **2.0x faster `c=16` Q8_0 draft screen:** replaces the 61 KiB dynamic-SMEM 1-CTA/SM fallback at `B > 8` with 2-pass static `B <= 8` dispatch (`742-747 -> 370-373 us/rd`, bitwise identical).
+
+### Verified Live 1x NVIDIA RTX PRO 6000 Blackwell (`sm_120a`, 600 W, 8K Palindromic ABBA, `kv=16384`, vs `301ef7153`)
+
+Measured on `NVIDIA RTX PRO 6000 Blackwell Workstation Edition` (600 W, 96 GB GDDR7, 100% VRAM resident), 4-slot palindromic ABBA (`A1-B1-B2-A2`), warm 8K prompt, `--no-prefix-cache --prompt-cache 0 --max-context 16384 --no-mtp-adaptive`, `temperature=0`. All 14 ABBA cells across `c=1..16` (`t4h6` & `t4h4`, Plain & MTP-3) improve (see [`receipts/WAVE2_PRO6000_REPORT.md`](receipts/WAVE2_PRO6000_REPORT.md) for the full 14-cell table):
+
+| Workload | Overlay | Prior (`301ef7153`) tok/s (`ms/rd`) | Wave-2 (`b95c6b305`) tok/s (`ms/rd`) | Delta | Extra VRAM |
+|---|---|---:|---:|---:|---:|
+| `PLAIN c=1` | `t4h6` | `264.81` (`3.776`) | **`287.71` (`3.476`)** | **`+8.65%`** (`-7.96%` ms/rd) | `+112 MiB` |
+| `MTP-3 c=1` | `t4h6` | `388.36` (`6.290`) | **`407.03` (`6.078`)** | **`+4.81%`** (`-3.37%` ms/rd) | `+112 MiB` |
+| `MTP-3 c=16` | `t4h6` | `1,368.76` (`16.349`) | **`1,440.80` (`15.531`)** | **`+5.26%`** (`-5.00%` ms/rd) | `+120 MiB` |
+| `PLAIN c=1` | `t4h4` | `274.15` (`3.647`) | **`287.29` (`3.481`)** | **`+4.79%`** (`-4.58%` ms/rd) | `+112 MiB` |
+| `MTP-3 c=1` | `t4h4` | `407.65` (`6.361`) | **`407.91` (`6.036`)** | **`-5.12%` ms/rd** (`+0.06%` tok/s)* | `+110 MiB` |
+| `PLAIN c=16` | `t4h4` | `1,829.84` (`8.744`) | **`1,868.07` (`8.565`)** | **`+2.09%`** (`-2.05%` ms/rd) | `+116 MiB` |
+| `MTP-3 c=16` | `t4h4` | `1,424.83` (`15.706`) | **`1,495.30` (`14.965`)** | **`+4.95%`** (`-4.71%` ms/rd) | `+132 MiB` |
+| `128K` Needle (`8492-ALPHA-9173`) | `t4h6` / `t4h4` | `239.76` / `329.67 tok/s` | **PASS** (`360.63` / `340.18 tok/s`) | PASS (`t4h4` exact SHA) | `+108 MiB` |
+
+- **Exactness, known `c=1` MTP-3 note, and portability (`b95c6b305`):** Standalone 2-stage recall is `100.0%` (`2,560/2,560`, worst true block rank `23/2048` on `t4h6`, `17/2048` on `t4h4`), Plain greedy parity is `0/2,560` mismatches across 8 domains, and all 12 Plain and batched ABBA cells matched `A1 == B1 == B2 == A2` SHAs 100%. *Known pre-existing note:* `c=1` MTP-3 greedy decode exhibits pre-existing self-nondeterminism on `301ef7153` (`174/1,280` self-mismatches across consecutive `t4h6` MTP-3 runs), which shifted `tau` (`2.591 -> 2.462`) on `t4h4` MTP-3 `c=1` even as step latency dropped `-5.12%` `ms/rd`. Dual-arch CPU-only `sm_120a` and `sm_121a` builds, `5/5` CPU CTests on both architectures, `4/4` repo hygiene scripts, and `cuda-xray` `sm_120a -> sm_121a` static portability (`0/0 B` spills) all passed.
+- **1x DGX Spark (`sm_121a`) status (honest disclosure):** Live 1x DGX Spark `sm_121a` benchmark rerun for `301ef7153` / `b95c6b305` remains **pending**; CPU-only `sm_121a` compilation, `5/5` CPU CTests, and static portability checks passed. All live 1x DGX Spark numbers reported below remain measured on `35e0a5594`.
+
+---
+
 ## Unified 5-Lane Blackwell Optimization Update (Commit `301ef7153`)
 
 Commit `301ef7153` on [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) (`nemochonk-nano-95b`, parent `35e0a5594`) unifies five orthogonal Blackwell kernel and runtime optimization lanes (100% compatible with the published `t4h6` and `t4h4` `.ncto` overlays and lossless MXFP8 pack):
@@ -98,7 +125,7 @@ All three overlays beat `@0xBakeer`'s `48.9 tok/s` single-Spark plain target liv
 
 ```bash
 git clone --branch nemochonk-nano-95b https://github.com/aktor-lab/basalt.git && cd basalt
-git rev-parse --short=9 HEAD    # must print 301ef7153 (unified 5-lane update on top of 35e0a5594)
+git rev-parse --short=9 HEAD    # must print b95c6b305 (Wave-2 update on top of 301ef7153)
 
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON
 cmake --build build             # writes ./bin/basalt
@@ -194,7 +221,7 @@ The CPU unit tests (`nemochonk_overlay_test`, `nemochonk_pack_test`, `nemochonk_
 Paste this into **Claude Code, Codex, Cursor, Antigravity, or OpenCode**:
 
 ```text
-Clone https://github.com/aktor-lab/NemoChonk-95B-Basalt.git, read README.md and ENGINE_PIN.json, build Basalt at commit 301ef7153 (branch nemochonk-nano-95b) with -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON, download NemoChonk-Nano-95B-A7B-Preview.basalt and nemochonk_trunk_4.0bpw_head_6.0bpw.ncto from aktor-lab/NemoChonk-Nano-95B-A7B-Basalt, verify both SHA-256 checksums, then start ./bin/basalt serve on http://127.0.0.1:8080/v1 with --trunk-overlay and the right flags for my GPU.
+Clone https://github.com/aktor-lab/NemoChonk-95B-Basalt.git, read README.md and ENGINE_PIN.json, build Basalt at commit b95c6b305 (branch nemochonk-nano-95b) with -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON, download NemoChonk-Nano-95B-A7B-Preview.basalt and nemochonk_trunk_4.0bpw_head_6.0bpw.ncto from aktor-lab/NemoChonk-Nano-95B-A7B-Basalt, verify both SHA-256 checksums, then start ./bin/basalt serve on http://127.0.0.1:8080/v1 with --trunk-overlay and the right flags for my GPU.
 ```
 
 ---
@@ -205,8 +232,9 @@ All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix
 
 | Hardware Tier | Placement | MTP-3 `c=1` | Plain `c=1` | 8K Prompt Wait (TTFT) | Batched Agg (MTP-3 / Plain) | Pin |
 |---|---|---:|---:|---:|---:|---|
-| **RTX PRO 6000 96 GB** (unified 5-lane + calibrated EXL3 overlay, 600 W) | 100% resident | **`363.2 tok/s`** (`t4h4` prose; `441.9` JSON, `377.9` code `t4h6`) | **`275.4 tok/s`** (`t4h4`; `265.5` `t4h6`) | `0.40 s` (`16,062 pp/s` at 128K) | `c=4`: **`761.2`** (3-slot floor `751.7`) / **`672.8 tok/s`** (`t4h6`) | **`301ef7153`** |
-| **DGX Spark GB10 128 GB** (calibrated EXL3 overlay; unified `301ef7153` live rerun pending) | 100% resident | **`81.9 tok/s`** (`94.8` at 89K) | **`59.3 tok/s`** | `1.89 s` (`4,325 pp/s`) | `c=4`: **`155.9`** / **`149.9 tok/s`** | `35e0a5594` |
+| **RTX PRO 6000 96 GB** (Wave-2 + calibrated EXL3 overlay, 600 W) | 100% resident | **`407.0 tok/s`** (`t4h6`; `407.9` `t4h4`, `-5.12%` ms/rd) | **`287.7 tok/s`** (`t4h6`; `287.3` `t4h4`) | `0.40 s` (`128K` needle PASS) | `c=16`: **`1,495.3`** / **`1,868.1 tok/s`** (`t4h4`); `1,440.8` / `1,776.1` (`t4h6`) | **`b95c6b305`** |
+| **RTX PRO 6000 96 GB** (unified 5-lane + calibrated EXL3 overlay, 600 W) | 100% resident | **`363.2 tok/s`** (`t4h4` prose; `441.9` JSON, `377.9` code `t4h6`) | **`275.4 tok/s`** (`t4h4`; `265.5` `t4h6`) | `0.40 s` (`16,062 pp/s` at 128K) | `c=4`: **`761.2`** (3-slot floor `751.7`) / **`672.8 tok/s`** (`t4h6`) | `301ef7153` |
+| **DGX Spark GB10 128 GB** (calibrated EXL3 overlay; live `301ef7153`/`b95c6b305` rerun pending) | 100% resident | **`81.9 tok/s`** (`94.8` at 89K) | **`59.3 tok/s`** | `1.89 s` (`4,325 pp/s`) | `c=4`: **`155.9`** / **`149.9 tok/s`** | `35e0a5594` |
 | **RTX PRO 6000 96 GB** (calibrated EXL3 overlay baseline, 600 W) | 100% resident | `304.9 tok/s` | `231.5 tok/s` | `0.41 s` (`20,170 pp/s`) | `c=4`: `597.7` / `547.6 tok/s` | `35e0a5594` |
 | **DGX Spark GB10 128 GB** (lossless unified upgrade) | 100% resident (`62.9 GiB` free UMA) | **`77.0 tok/s`** | **`42.5 tok/s`** | **`1.29 s`** (`6,341 pp/s`, **`2.80x`** vs `3.62 s`) | `c=16`*: `287.9` / **`313.0 tok/s`** | `30cfd50d8` |
 | **RTX PRO 6000 96 GB** (lossless MXFP8, 600 W) | 100% resident | `268.8 tok/s` (`236.0` on `0ec719ed9`) | `201.4 tok/s` (`163.6` on `0ec719ed9`) | **`0.34 s`** (`23,794 pp/s`) | `c=4`: `572.4` / `480.3 tok/s` | `35e0a5594` |
@@ -244,12 +272,12 @@ All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix
 ## For Coding Agents & Automation
 
 - **Machine-readable manifests:** [`ENGINE_PIN.json`](ENGINE_PIN.json) | [`aktor.json`](aktor.json) | [`receipts/README.md`](receipts/README.md)
-- **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `301ef7153` (parent `35e0a5594`).
+- **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `b95c6b305` (parent `301ef7153`).
 
 | Tier | Engine branch | Commit | CUDA Arch | Verification Status |
 |---|---|---|---|---|
-| RTX PRO 6000 96 GB (unified 5-lane + overlays + lossless) | `nemochonk-nano-95b` | `301ef7153` | `sm_120a` | Live paired palindromic ABBA 8K plain/MTP-3 (prose/code/JSON), `c=4`, 128K needle, 262K-way KL (`3.492e-09` vs prior lane, `1.567e-07` vs BF16 ref), GPU parity, and `25/25` `cuda-xray` verified |
-| DGX Spark GB10 128 GB (overlays + lossless) | `nemochonk-nano-95b` | `35e0a5594` (live) / `301ef7153` (compile + static portability) | `sm_121a` | Live ABBA 8K MTP-3/plain, `c=4`, 128K needle, and GPU parity verified on `35e0a5594`; `301ef7153` CPU-only `sm_121a` compilation and `25/25` `sm_120a -> sm_121a` static portability (`0/0 B` spills) verified, live unified Spark rerun pending |
-| Simulated 32 GB cap | `nemochonk-nano-95b` | `301ef7153` (receipts on ancestor `0ec719ed9`) | `sm_120` | `0ec719ed9` hardware-verified; lossless path preserved |
+| RTX PRO 6000 96 GB (Wave-2 + unified 5-lane + overlays + lossless) | `nemochonk-nano-95b` | `b95c6b305` | `sm_120a` | Live paired palindromic ABBA 8K plain/MTP-3 across `c=1..16` (`t4h6` & `t4h4`), 128K needle PASS, `2,560/2,560` (`100.0%`) standalone recall, `0/2,560` Plain greedy mismatches, GPU parity, `cuda-xray` `0/0 B` spills, `5/5` CPU CTests, and `4/4` repo hygiene verified |
+| DGX Spark GB10 128 GB (overlays + lossless) | `nemochonk-nano-95b` | `35e0a5594` (live) / `b95c6b305` (compile + static portability) | `sm_121a` | Live ABBA 8K MTP-3/plain, `c=4`, 128K needle, and GPU parity verified on `35e0a5594`; `b95c6b305` CPU-only `sm_121a` compilation, `5/5` CPU CTests, and `sm_120a -> sm_121a` static portability (`0/0 B` spills) verified, live 1x DGX Spark rerun pending |
+| Simulated 32 GB cap | `nemochonk-nano-95b` | `b95c6b305` (receipts on ancestor `0ec719ed9`) | `sm_120` | `0ec719ed9` hardware-verified; lossless path preserved |
 
 - **Benchmark hygiene flags:** Always pass `--no-prefix-cache --prompt-cache 0` and `temperature=0` for reproducible warm 8K measurements, and disclose whether 32 GB results are physical hardware or `--vram-reserve-mib 65536` simulation.
