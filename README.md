@@ -256,6 +256,23 @@ Paste this into **Claude Code, Codex, Cursor, Antigravity, or OpenCode**:
 Clone https://github.com/aktor-lab/NemoChonk-95B-Basalt.git, read README.md and ENGINE_PIN.json, build Basalt at commit c71730144 (branch nemochonk-nano-95b) with -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON, download NemoChonk-Nano-95B-A7B-Preview.basalt and nemochonk_trunk_4.0bpw_head_6.0bpw.ncto from aktor-lab/NemoChonk-Nano-95B-A7B-Basalt, verify both SHA-256 checksums, then start ./bin/basalt serve on http://127.0.0.1:8080/v1 with --trunk-overlay and the right flags for my GPU.
 ```
 
+### Check your speed
+
+*Optional.* With the server running, this measures your own machine in 1–2 minutes and writes a card you can keep or share. It runs locally and uploads nothing.
+
+Run it in a clone of this repo that sits next to your `basalt` folder:
+
+```bash
+uvx --from git+https://github.com/aktor-lab/aktor-verify@v0.1.7 aktor-verify \
+  --url http://127.0.0.1:8080/v1 --recipe ./aktor.json \
+  --weights ../basalt/weights/NemoChonk-Nano-95B-A7B-Preview.basalt \
+  --engine-version "$(git -C ../basalt rev-parse --short=9 HEAD)" --yes
+```
+
+<img src="https://raw.githubusercontent.com/aktor-lab/aktor-verify/v0.1.7/docs/sample-card.png" alt="Sample card" width="300">
+
+*Sample card, to show the layout. More: [aktor-verify](https://github.com/aktor-lab/aktor-verify).*
+
 ---
 
 ## Hardware Tiers & Lossless Baseline Receipts
@@ -306,6 +323,7 @@ All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix
 
 - **Machine-readable manifests:** [`ENGINE_PIN.json`](ENGINE_PIN.json) | [`aktor.json`](aktor.json) | [`receipts/README.md`](receipts/README.md)
 - **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `c71730144` (parent `b95c6b305`).
+- **Verification contract:** after `/v1/models` answers, run the `aktor-verify` command from *Check your speed* (pinned `@v0.1.7`). Exit `0` pass · `2` sanity check failed · `1` tool error; `aktor.json` has no expected range yet, so exit `3` does not occur. Never edit `receipt.json` afterwards.
 
 | Tier | Engine branch | Commit | CUDA Arch | Verification Status |
 |---|---|---|---|---|
