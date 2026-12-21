@@ -248,6 +248,21 @@ curl http://127.0.0.1:8080/v1/chat/completions \
 
 The CPU unit tests (`nemochonk_overlay_test`, `nemochonk_pack_test`, `nemochonk_tp2_math_test`) are built into `build/` and runnable via `ctest --test-dir build --output-on-failure`.
 
+#### 5. Verify Locally (`aktor-verify`)
+
+<img src="https://raw.githubusercontent.com/aktor-lab/aktor-verify/v0.1.7/docs/sample-card.png" alt="aktor-verify sample card" width="300" align="right">
+
+With the server running, verify your own machine offline in ~1–2 minutes (sealed `receipt.json` + `receipt.png` card, nothing is uploaded; needs `uv`):
+
+```bash
+uvx --from git+https://github.com/aktor-lab/aktor-verify@v0.1.7 aktor-verify \
+  --url http://127.0.0.1:8080/v1 --recipe ./aktor.json \
+  --weights ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt \
+  --engine-version "$(git -C ./basalt rev-parse --short=9 HEAD)" --yes
+```
+
+Exit codes: `0` pass · `2` sanity check failed · `3` below the recipe's expected range · `1` tool error.
+
 ### Option 2: Install with Your Coding Agent (Copy-Paste Prompt)
 
 Paste this into **Claude Code, Codex, Cursor, Antigravity, or OpenCode**:
