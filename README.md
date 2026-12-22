@@ -15,7 +15,7 @@
 
 **Equal Collaborators:** **Lasse ([`@lasse_ai`](https://x.com/lasse_ai))** & **Niklas Lenz ([`@niklaslenz_ai`](https://x.com/niklaslenz_ai))**
 
-Run Mistral AI's **[`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)** (95B total / 7B active MoE, 1M max context, built-in MTP3 drafter, Pixtral vision) locally on **NVIDIA Blackwell (`sm_120` / `sm_121`)**, verified on a single **DGX Spark GB10 128 GB** and **RTX PRO 6000 96 GB**, plus a **simulated 32 GB VRAM cap** using async CPU expert offload.
+Run Mistral AI's **[`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)** (95B total / 7B active MoE, 1M max context, built-in MTP3 drafter; Pixtral vision weights bundled in pack, vision runtime not yet implemented) locally on **NVIDIA Blackwell (`sm_120` / `sm_121`)**, verified on a single **DGX Spark GB10 128 GB** and **RTX PRO 6000 96 GB**, plus a **simulated 32 GB VRAM cap** using async CPU expert offload.
 
 Ships as a **single `.basalt` pack** (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `61.92 GB`, bit-exact MXFP4 routed experts + planar MXFP8 linear projections + bundled `tekken.json` v15 tokenizer & sequential MoE MTP3 drafter) plus **optional Hessian-calibrated EXL3 `.ncto` trunk/head overlays** (`1.70-2.30 GB`, `--trunk-overlay`) that cut active per-token weight traffic by up to **`-41.9%`** (`5.44 -> 3.16 GB/tok`) without modifying the lossless base pack.
 
@@ -231,7 +231,7 @@ python3 tools/convert/convert.py \
   --shortcut-moe-overlap
 ```
 
-*(Optional: add `--vision resident|cpu-stage|off` to control Pixtral vision placement, `--mtp-depth 0` for plain non-speculative decode, or `--deterministic-parity` to pin draft window sizing and disable wall-clock cost learning. Recommended chat sampling defaults: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`.)*
+*(Optional: add `--mtp-depth 0` for plain non-speculative decode, or `--deterministic-parity` to pin draft window sizing and disable wall-clock cost learning. Recommended chat sampling defaults: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`. Vision status: text-only for now; omit `--vision`. All 276 Pixtral BF16 weights (`3.34 GB`) are already bundled inside the `61.92 GB` `.basalt` pack under `vision/pixtral`, so existing downloads will not need to be re-downloaded once Basalt's Pixtral vision runtime is wired.)*
 
 #### 4. Verify the server responds
 
@@ -304,7 +304,8 @@ All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix
 
 ## Troubleshooting
 
-- **Out of VRAM on 32 GB cards:** Ensure `--shortcut-moe-overlap` and `--mtp-adaptive` are set, and keep `--vision cpu-stage` or `--vision off` if you do not need image inputs.
+- **Out of VRAM on 32 GB cards:** Ensure `--shortcut-moe-overlap` and `--mtp-adaptive` are set.
+- **Vision (`--vision`) startup error:** Basalt's Pixtral vision runtime is not yet implemented for NemoChonk (this applies to all supported Blackwell GPUs, including DGX Spark and RTX PRO 6000). Omit `--vision` for text serving. All 276 Pixtral encoder and projector tensors (`3.34 GB` BF16) are already bundled inside `NemoChonk-Nano-95B-A7B-Preview.basalt` (`vision/pixtral` + `vision/pixtral.index`), so local conversion produces the same pack and users will not need to re-download the `61.92 GB` pack when Pixtral vision inference lands.
 - **Slow first token on cold start:** Model load + on-load planar MXFP8 repack takes `~5.3-5.6 s` from fast NVMe; subsequent requests stay warm.
 - **CUDA arch mismatch:** Verify `nvcc --version` is **CUDA 13.0+** and your GPU is Blackwell (`sm_120` / `sm_121`).
 
