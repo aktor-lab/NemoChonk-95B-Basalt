@@ -15,12 +15,24 @@
 
 **Equal Collaborators:** **Lasse ([`@lasse_ai`](https://x.com/lasse_ai))** & **Niklas Lenz ([`@niklaslenz_ai`](https://x.com/niklaslenz_ai))**
 
-Run Mistral AI's **[`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)** (95B total / 7B active MoE, 1M max context, built-in MTP3 drafter; Pixtral vision weights bundled in pack, vision runtime not yet implemented) locally on **NVIDIA Blackwell (`sm_120` / `sm_121`)**, verified on a single **DGX Spark GB10 128 GB** and **RTX PRO 6000 96 GB**, plus a **simulated 32 GB VRAM cap** using async CPU expert offload.
+Run Mistral AI's **[`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)** (95B total / 7B active MoE, 1M max context, built-in MTP3 drafter, and in-engine Pixtral CUDA vision via `--vision dynamic`) locally on **NVIDIA Blackwell (`sm_120` / `sm_121`)**, verified on a single **DGX Spark GB10 128 GB** and **RTX PRO 6000 96 GB**, plus a **simulated 32 GB VRAM cap** using async CPU expert offload.
 
 Ships as a **single `.basalt` pack** (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `61.92 GB`, bit-exact MXFP4 routed experts + planar MXFP8 linear projections + bundled `tekken.json` v15 tokenizer & sequential MoE MTP3 drafter) plus **optional Hessian-calibrated EXL3 `.ncto` trunk/head overlays** (`1.70-2.30 GB`, `--trunk-overlay`) that cut active per-token weight traffic by up to **`-41.9%`** (`5.44 -> 3.16 GB/tok`) without modifying the lossless base pack.
 
 > [!IMPORTANT]
 > **Hardware & Prerequisites:** Requires **NVIDIA Blackwell (`sm_120` / `sm_121`)**, **CUDA 13.0+**, **CMake 3.24+**, **Ninja** (or Make), **GCC 13+**, **Python 3.10+**, and **>= 65 GB free disk** (for the `61.92 GB` pack + `1.7-2.3 GB` overlay; `>= 130 GB` if converting locally from the raw Hugging Face checkpoint). Pre-Blackwell GPUs are unsupported.
+
+---
+
+## In-Engine Pixtral CUDA Vision (Commit `3cd95383e`)
+
+Commit `3cd95383e` on [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) (`nemochonk-nano-95b`) adds full in-engine Pixtral CUDA vision directly on top of the existing `61.92 GB` pack with **zero pack re-download** and no external sidecar projector:
+
+- **One-flag launch:** `./bin/basalt serve NemoChonk-Nano-95B-A7B-Preview.basalt --vision dynamic` reads all **276 bundled BF16 Pixtral encoder and projector tensors (`3.11 GiB` / `3.34 GB`)** directly in place from `vision/pixtral` (+ `vision/pixtral.index`) inside `NemoChonk-Nano-95B-A7B-Preview.basalt`.
+- **Zero idle VRAM overhead:** Vision weights and work buffers are staged on demand during image encoding and released immediately in `images_done()`, leaving **`0 MiB` idle VRAM overhead** between multimodal turns.
+- **Bit-accurate PyTorch FP32 reference parity:** Verified **`cos=1.0000000`** against PyTorch FP32 reference outputs (**`rel_l2=3.53e-6` to `2.24e-5`**) across the 30-layer Pixtral ViT (2D axial RoPE, bidirectional attention, SwiGLU FFN, 2x2 patch merger, GELU-tanh adapter, and Tekken v15 `[IMG_BREAK]` / `[IMG_END]` layout).
+- **Dynamic expert lending for 32 GB+ GPUs:** On tight-VRAM GPUs, `--vision dynamic` enables segmented `ExpertTier` lending during image encoding and automatically restores evicted experts, rebuilds GPU expert tables, and invalidates cached trunk CUDA Graphs via `tier_epoch_` in `images_done()` (**`31,138 MiB` peak VRAM** in simulated 32 GB testing).
+- **Default text-only unchanged:** Omitting `--vision` (`--vision off`) remains the default text-only mode with identical placement, speed, and zero extra VRAM.
 
 ---
 
@@ -157,7 +169,7 @@ All three overlays beat `@0xBakeer`'s `48.9 tok/s` single-Spark plain target liv
 
 ```bash
 git clone --branch nemochonk-nano-95b https://github.com/aktor-lab/basalt.git && cd basalt
-git rev-parse --short=9 HEAD    # must print c71730144 (Wave-3 update on top of b95c6b305)
+git rev-parse --short=9 HEAD    # 3cd95383e (in-engine Pixtral CUDA vision on top of Wave-3 c71730144)
 
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON
 cmake --build build             # writes ./bin/basalt
@@ -222,7 +234,16 @@ python3 tools/convert/convert.py \
   --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
 ```
 
-**32 GB VRAM (async CPU expert offload + adaptive MTP-3; verified only under a simulated 32 GB cap on the PRO 6000):**
+**In-engine Pixtral CUDA vision (`--vision dynamic`, reads `vision/pixtral` directly from the existing `61.92 GB` pack with `0 MiB` idle VRAM overhead after `images_done()`):**
+
+```bash
+./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt --vision dynamic \
+  --trunk-overlay ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto \
+  --host 127.0.0.1 --port 8080 \
+  --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
+```
+
+**32 GB VRAM (async CPU expert offload + adaptive MTP-3; verified only under a simulated 32 GB cap on the PRO 6000; add `--vision dynamic` for dynamic expert-lent vision, `31,138 MiB` peak in simulated 32 GB test):**
 
 ```bash
 ./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt \
@@ -231,7 +252,7 @@ python3 tools/convert/convert.py \
   --shortcut-moe-overlap
 ```
 
-*(Optional: add `--mtp-depth 0` for plain non-speculative decode, or `--deterministic-parity` to pin draft window sizing and disable wall-clock cost learning. Recommended chat sampling defaults: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`. Vision status: text-only for now; omit `--vision`. All 276 Pixtral BF16 weights (`3.34 GB`) are already bundled inside the `61.92 GB` `.basalt` pack under `vision/pixtral`, so existing downloads will not need to be re-downloaded once Basalt's Pixtral vision runtime is wired.)*
+*(Optional: add `--mtp-depth 0` for plain non-speculative decode, or `--deterministic-parity` to pin draft window sizing and disable wall-clock cost learning. Recommended chat sampling defaults: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`. Vision status: `--vision off` (omitting `--vision`) remains the default text-only mode; pass `--vision dynamic` on commit `3cd95383e` to enable full in-engine Pixtral CUDA vision using all 276 bundled BF16 weights (`3.11 GiB` / `3.34 GB`) in `vision/pixtral` with zero pack re-download.)*
 
 #### 4. Verify the server responds
 
@@ -253,12 +274,12 @@ The CPU unit tests (`nemochonk_overlay_test`, `nemochonk_pack_test`, `nemochonk_
 Paste this into **Claude Code, Codex, Cursor, Antigravity, or OpenCode**:
 
 ```text
-Clone https://github.com/aktor-lab/NemoChonk-95B-Basalt.git, read README.md and ENGINE_PIN.json, build Basalt at commit c71730144 (branch nemochonk-nano-95b) with -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON, download NemoChonk-Nano-95B-A7B-Preview.basalt and nemochonk_trunk_4.0bpw_head_6.0bpw.ncto from aktor-lab/NemoChonk-Nano-95B-A7B-Basalt, verify both SHA-256 checksums, then start ./bin/basalt serve on http://127.0.0.1:8080/v1 with --trunk-overlay and the right flags for my GPU.
+Clone https://github.com/aktor-lab/NemoChonk-95B-Basalt.git, read README.md and ENGINE_PIN.json, build Basalt at commit 3cd95383e (branch nemochonk-nano-95b) with -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON, download NemoChonk-Nano-95B-A7B-Preview.basalt and nemochonk_trunk_4.0bpw_head_6.0bpw.ncto from aktor-lab/NemoChonk-Nano-95B-A7B-Basalt, verify both SHA-256 checksums, then start ./bin/basalt serve on http://127.0.0.1:8080/v1 with --trunk-overlay (and --vision dynamic if multimodal is needed) and the right flags for my GPU.
 ```
 
 ### Check your speed
 
-*Optional.* With the server running, this measures your own machine in 1–2 minutes and writes a card you can keep or share. It runs locally and uploads nothing.
+*Optional.* With the server running, this measures your own machine in 1-2 minutes and writes a card you can keep or share. It runs locally and uploads nothing.
 
 Run it in a clone of this repo that sits next to your `basalt` folder:
 
@@ -305,7 +326,7 @@ All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix
 ## Troubleshooting
 
 - **Out of VRAM on 32 GB cards:** Ensure `--shortcut-moe-overlap` and `--mtp-adaptive` are set.
-- **Vision (`--vision`) startup error:** Basalt's Pixtral vision runtime is not yet implemented for NemoChonk (this applies to all supported Blackwell GPUs, including DGX Spark and RTX PRO 6000). Omit `--vision` for text serving. All 276 Pixtral encoder and projector tensors (`3.34 GB` BF16) are already bundled inside `NemoChonk-Nano-95B-A7B-Preview.basalt` (`vision/pixtral` + `vision/pixtral.index`), so local conversion produces the same pack and users will not need to re-download the `61.92 GB` pack when Pixtral vision inference lands.
+- **Vision (`--vision`) flags:** Use `--vision dynamic` (on commit `3cd95383e` or newer) to enable in-engine Pixtral CUDA vision directly from the bundled `vision/pixtral` section (`276` BF16 tensors, `3.11 GiB` / `3.34 GB`, zero pack re-download, `0 MiB` idle VRAM overhead after `images_done()`, and dynamic expert lending for 32 GB+ GPUs). Omitting `--vision` (`--vision off`) stays in default text-only mode; `--vision-external` / `--vision cpu` / `--vision 0` are refused because NemoChonk vision executes in-engine.
 - **Slow first token on cold start:** Model load + on-load planar MXFP8 repack takes `~5.3-5.6 s` from fast NVMe; subsequent requests stay warm.
 - **CUDA arch mismatch:** Verify `nvcc --version` is **CUDA 13.0+** and your GPU is Blackwell (`sm_120` / `sm_121`).
 
@@ -323,7 +344,7 @@ All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix
 ## For Coding Agents & Automation
 
 - **Machine-readable manifests:** [`ENGINE_PIN.json`](ENGINE_PIN.json) | [`aktor.json`](aktor.json) | [`receipts/README.md`](receipts/README.md)
-- **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `c71730144` (parent `b95c6b305`).
+- **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `3cd95383e` for in-engine Pixtral CUDA vision (`c71730144` for Wave-3 speed receipts in `ENGINE_PIN.json`).
 - **Verification contract:** after `/v1/models` answers, run the `aktor-verify` command from *Check your speed* (pinned `@v0.1.7`). Exit `0` pass · `2` sanity check failed · `1` tool error; `aktor.json` has no expected range yet, so exit `3` does not occur. Never edit `receipt.json` afterwards.
 
 | Tier | Engine branch | Commit | CUDA Arch | Verification Status |

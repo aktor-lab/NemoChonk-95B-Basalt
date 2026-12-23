@@ -24,7 +24,7 @@ By **Lasse ([@lasse_ai](https://x.com/lasse_ai))** and **Niklas Lenz ([@niklasle
 
 Single-file **Basalt** `.basalt` pack (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `61.92 GB`) plus optional **Hessian-calibrated EXL3 `.ncto` trunk/head overlays** (`1.70-2.30 GB`) for NVIDIA Blackwell GPUs (`sm_120` and `sm_121`).
 
-- **Base `.basalt` pack:** bit-exact repacked from [`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) with zero re-quantization loss (`262,144`-way full-vocab `KL = 1.525e-07` on unified `30cfd50d8`, `1.567e-07` on `35e0a5594`). All 276 Pixtral vision encoder and projector tensors (`3.34 GB` BF16) are already bundled inside the pack (`vision/pixtral` + `vision/pixtral.index`), while runtime Pixtral vision inference in Basalt is not yet implemented (text-only serving for now; omit `--vision`).
+- **Base `.basalt` pack + in-engine Pixtral CUDA vision (engine commit `3cd95383e`):** bit-exact repacked from [`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) with zero re-quantization loss (`262,144`-way full-vocab `KL = 1.525e-07` on unified `30cfd50d8`, `1.567e-07` on `35e0a5594`). All **276 Pixtral vision encoder and projector tensors (`3.11 GiB` / `3.34 GB` BF16)** are bundled inside the existing `61.92 GB` pack (`vision/pixtral` + `vision/pixtral.index`) and run directly in-engine via `--vision dynamic` with **zero re-download**, **`0 MiB` idle VRAM overhead** after `images_done()`, **`cos=1.0000000`** PyTorch FP32 reference parity (`rel_l2=3.53e-6` to `2.24e-5`), and dynamic expert lending for 32 GB+ GPUs (`31,138 MiB` peak in simulated 32 GB test). Omitting `--vision` (`--vision off`) remains the default text-only mode.
 - **Calibrated EXL3 `.ncto` overlays (`--trunk-overlay`, engine commit `35e0a5594`):** quantize all 200 active dense trunk + 7 MTP projections to 4.0 bpw EXL3 (`mul1` codebook, real FP32 Hessians `H = X^T X` over 524,288 disjoint tokens) while keeping sensitive small tensors (`gdp_db`, `idx_wq_b`, `idx_wk`, BF16 MoE routers) and all MXFP4 routed experts lossless. Optional 6.0 bpw or 4.0 bpw EXL3 `lm_head` variants cut active per-token weight traffic from `5.44 GB/tok` down to `3.59`, `3.36`, or `3.16 GB/tok` (`-34.0%` to `-41.9%`).
 - **Community credit:** Inspired by [@0xBakeer](https://x.com/0xBakeer)'s 4-bit trunk bandwidth breakdown and `48.9 tok/s` single-Spark plain decode projection, which all three calibrated overlays beat live on 1x DGX Spark GB10 (`53.6` / `56.4` / `59.3 tok/s` plain, up to `81.9 tok/s` MTP-3 at 8K and `94.8 tok/s` at 89K context).
 
@@ -78,13 +78,19 @@ printf '%s\n' \
   "b2170234e54cf60b9c4bea557472296ad97e44eff5c23a1bf617c7ebcb8eebca  ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto" \
   | sha256sum -c -
 
-# 4. Serve with Basalt (commit 35e0a5594 on branch nemochonk-nano-95b)
+# 4. Serve with Basalt (commit 3cd95383e on branch nemochonk-nano-95b; text-only default)
 ./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt \
+  --trunk-overlay ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto \
+  --host 127.0.0.1 --port 8080 \
+  --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
+
+# 5. Enable in-engine Pixtral CUDA vision (reads 276 bundled BF16 tensors from vision/pixtral; zero re-download, 0 MiB idle VRAM after images_done())
+./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt --vision dynamic \
   --trunk-overlay ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto \
   --host 127.0.0.1 --port 8080 \
   --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
 ```
 
-Omit `--trunk-overlay` at any time to revert cleanly to lossless MXFP8 mode.
+Omit `--trunk-overlay` at any time to revert cleanly to lossless MXFP8 mode, and omit `--vision` (`--vision off`) for default text-only serving.
 
 See **[aktor-lab/NemoChonk-95B-Basalt](https://github.com/aktor-lab/NemoChonk-95B-Basalt)** for full step-by-step build, launch, and verification instructions plus sanitized receipts.
