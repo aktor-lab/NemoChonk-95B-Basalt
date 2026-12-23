@@ -30,6 +30,27 @@
     "repo": "https://github.com/aktor-lab/basalt",
     "build_cmd": "cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON && cmake --build build",
     "pins": {
+      "sm121a_gb10_6bugs_verified_head": {
+        "commit": "db8d96244",
+        "full_commit": "db8d9624473a9f5179a3d0145a626b63cafa3ee2",
+        "parent_commit": "ed2958029",
+        "arch": [
+          "sm_120a",
+          "sm_121a"
+        ],
+        "public_branch": "nemochonk-nano-95b",
+        "flag": "--trunk-overlay",
+        "huggingface_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt",
+        "verification_status": "verified_live_dgx_spark_gb10_sm121a_all6_fixes",
+        "dgx_spark_gb10_live_rerun_pending": false,
+        "sm121a_verified_device": "1x NVIDIA DGX Spark GB10 (121 GiB unified LPDDR5X)",
+        "sm120a_numbers_commits": [
+          "c71730144",
+          "301ef7153"
+        ],
+        "sm121a_abba_numbers_commit": "ed2958029",
+        "note": "Fixes 6 user-reported engine and serving issues on top of ed2958029: (1) enables json_args = true in NemoChonk tool_form() so Mistral Tekken v15 tool calls compile valid JSON argument grammars instead of failing with HTTP 400 'grammar: undefined rule'; (2) implements NemoChonkSession::resample_row() / NemoChonkForward::resample_row() (safe with concurrency, MTP, TP, and lazy 2-stage screened head) and isolates failed redraw/logprobs errors in batch_round and decode_loop to the single failing request rather than exiting code 1; (3) makes --no-grammar disable grammar on all requests (including strict: true tools) and return HTTP 400 citing --no-grammar for JSON response_format; (4) auto-detects integrated unified-memory GPUs (cudaDevAttrIntegrated != 0) so --vision dynamic keeps a single expert copy unless --resident-budget-gib is explicitly passed (cutting GB10 peak memory from 107.32 GiB to 73.05 GiB ready / 76.46 GiB peak during live vision with --parallel 4 --max-context 65536, and 62.88 GiB at --max-context 131072, while cutting cold load from 76.16 s to 8.48 s); (5) returns HTTP 503 {'status': 'loading', 'loaded': false} from /health until model load completes, transitioning to HTTP 200 {'status': 'ok', 'loaded': true}; (6) documents explicit --max-context (default 8192) across serve examples, live-verified at 65536 and 131072. Historical 8K ABBA speed receipts remain attributed to ed2958029 (GB10) and c71730144/301ef7153 (RTX PRO 6000)."
+      },
       "sm121a_gb10_verified_head": {
         "commit": "ed2958029",
         "full_commit": "ed2958029a12cda7b577aa55df121579c87ff64e",
@@ -178,8 +199,8 @@
       }
     },
     "branch": "nemochonk-nano-95b",
-    "commit_sha": "ed2958029",
-    "full_commit_sha": "ed2958029a12cda7b577aa55df121579c87ff64e"
+    "commit_sha": "db8d96244",
+    "full_commit_sha": "db8d9624473a9f5179a3d0145a626b63cafa3ee2"
   },
   "receipts": {
     "verified_staging": {
@@ -904,6 +925,72 @@
           "warm_c1_single_sha_determinism_pct": 100.0,
           "pr2_mushroomman321_slot_parking_included": true,
           "sm120a_numbers_note": "RTX PRO 6000 (sm_120a) headline numbers remain pinned to c71730144 (Wave-3) and 301ef7153 (unified 5-lane); not re-measured on ed2958029."
+        }
+      },
+      "dgx_spark_gb10_sm121a_db8d96244": {
+        "commit": "db8d96244",
+        "full_commit": "db8d9624473a9f5179a3d0145a626b63cafa3ee2",
+        "baseline_commit": "ed2958029",
+        "arch": "sm_121a",
+        "device": "1x NVIDIA DGX Spark GB10 (121.69 GiB unified LPDDR5X)",
+        "x86_64_cpu_ctests": "96/96 PASS",
+        "arm64_nemochonk_and_grammar_ctests": "6/6 PASS (+ real 62 GB pack CPU check PASS)",
+        "arm64_python_unit_tests": "81/81 PASS",
+        "bug1_tool_calling_live": {
+          "single_tool_http": 200,
+          "nested_multi_tool_strict_http": 200,
+          "status": "PASS"
+        },
+        "bug2_json_schema_tools_and_isolation_live": {
+          "concurrent_4req_http": [200, 200, 200, 200],
+          "forced_resample_row_solo_and_batch_3req_http": [200, 200, 200, 200],
+          "masked_resamples_observed": 1,
+          "forced_error_isolation_bad_http": 500,
+          "forced_error_isolation_sibling_http": 200,
+          "server_pid_preserved": true,
+          "status": "PASS"
+        },
+        "bug3_no_grammar_live": {
+          "strict_tool_http": 200,
+          "json_schema_strict_true_http": 400,
+          "json_schema_strict_false_http": 400,
+          "json_object_http": 400,
+          "json_schema_plus_strict_tool_http": 400,
+          "status": "PASS"
+        },
+        "bug4_vision_dynamic_uma_single_copy": {
+          "before_ed2958029_peak_used_gib": 107.32,
+          "before_ed2958029_after_load_gib": 105.68,
+          "before_ed2958029_load_s": 76.16,
+          "before_ed2958029_placement": "main card 0, RAM 512, copies 512",
+          "after_db8d96244_parallel4_64k_ready_gib": 73.05,
+          "after_db8d96244_parallel4_64k_peak_during_vision_gib": 76.46,
+          "after_db8d96244_parallel4_64k_after_vision_gib": 73.79,
+          "after_db8d96244_load_s": 8.48,
+          "after_db8d96244_131k_ready_gib": 62.88,
+          "after_db8d96244_placement": "main card 512, RAM 0, copies 0",
+          "live_vision_reply": "A red square centered on a blue background.",
+          "status": "PASS"
+        },
+        "bug5_health_readiness_live": {
+          "during_load_http": 503,
+          "during_load_status": "loading",
+          "during_load_loaded": false,
+          "after_load_http": 200,
+          "after_load_status": "ok",
+          "after_load_loaded": true,
+          "status": "PASS"
+        },
+        "bug6_max_context_live": {
+          "verified_65536_health_max_context": 65536,
+          "verified_131072_health_max_context": 131072,
+          "verified_131072_http": 200,
+          "status": "PASS"
+        },
+        "decode_speed_sanity_lossless_mxfp8_mtp3": {
+          "before_ed2958029_mean_wall_tok_s": 55.26,
+          "after_db8d96244_mean_wall_tok_s": 54.05,
+          "note": "128-token greedy single-prompt sanity check (lossless MXFP8, no overlay); after run also carried --parallel 4 slots. Full 8K ABBA speed receipts remain attributed to ed2958029."
         }
       }
     }

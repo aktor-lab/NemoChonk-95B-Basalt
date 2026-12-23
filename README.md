@@ -24,14 +24,20 @@ Ships as a **single `.basalt` pack** (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `
 
 ---
 
-## In-Engine Pixtral CUDA Vision (Commit `3cd95383e`, Included in `ed2958029`)
+## In-Engine Pixtral CUDA Vision & Serving Stability (Commit `db8d96244`, Building on `ed2958029` and `3cd95383e`)
 
-Commit `3cd95383e` on [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) (`nemochonk-nano-95b`) adds full in-engine Pixtral CUDA vision directly on top of the existing `61.92 GB` pack with **zero pack re-download** and no external sidecar projector (current pinned HEAD `ed2958029` adds portable test/tool paths on top of `3cd95383e` and includes PR #2 by MushroomMan321 for conversation parking and solo-slot reuse):
+Commit `db8d96244` on [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) (`nemochonk-nano-95b`) builds on `ed2958029` (portable test/tool paths), `3cd95383e` (in-engine Pixtral CUDA vision), and PR #2 by MushroomMan321 (conversation parking and solo-slot reuse), with **zero pack re-download** and six user-reported stability and serving fixes verified live on 1x NVIDIA DGX Spark GB10:
 
-- **One-flag launch:** `./bin/basalt serve NemoChonk-Nano-95B-A7B-Preview.basalt --vision dynamic` reads all **276 bundled BF16 Pixtral encoder and projector tensors (`3.11 GiB` / `3.34 GB`)** directly in place from `vision/pixtral` (+ `vision/pixtral.index`) inside `NemoChonk-Nano-95B-A7B-Preview.basalt`.
+- **One-flag launch with explicit context:** `./bin/basalt serve NemoChonk-Nano-95B-A7B-Preview.basalt --max-context 65536 --vision dynamic` reads all **276 bundled BF16 Pixtral encoder and projector tensors (`3.11 GiB` / `3.34 GB`)** directly in place from `vision/pixtral` (+ `vision/pixtral.index`) inside `NemoChonk-Nano-95B-A7B-Preview.basalt`. Omitting `--max-context` defaults to `8192` tokens; pass `--max-context 65536` or `--max-context 131072` (up to `1048576` depending on memory) for long context.
+- **Automatic single-copy unified memory on integrated GPUs (GB10):** On integrated/unified-memory GPUs (`cudaDevAttrIntegrated != 0`), `--vision dynamic` automatically keeps a **single expert copy** (`main card 512, RAM 0`) instead of duplicating experts across host RAM + GPU memory, cutting GB10 unified memory from **`107.32 GiB`** peak (`76.16 s` load) down to **`73.05 GiB`** ready / **`76.46 GiB`** peak during live vision (`8.48 s` load, `--parallel 4 --max-context 65536`) and **`62.88 GiB`** at `--max-context 131072` (default parallel). Explicit `--resident-budget-gib` overrides and discrete-GPU host-RAM/VRAM lending (e.g., RTX PRO 6000 or 32 GB cards) remain preserved.
 - **Zero idle VRAM overhead:** Vision weights and work buffers are staged on demand during image encoding and released immediately in `images_done()`, leaving **`0 MiB` idle VRAM overhead** between multimodal turns.
 - **Bit-accurate PyTorch FP32 reference parity:** Verified **`cos=1.0000000`** against PyTorch FP32 reference outputs (**`rel_l2=3.53e-6` to `2.24e-5`**) across the 30-layer Pixtral ViT (2D axial RoPE, bidirectional attention, SwiGLU FFN, 2x2 patch merger, GELU-tanh adapter, and Tekken v15 `[IMG_BREAK]` / `[IMG_END]` layout).
-- **Dynamic expert lending for 32 GB+ GPUs:** On tight-VRAM GPUs, `--vision dynamic` enables segmented `ExpertTier` lending during image encoding and automatically restores evicted experts, rebuilds GPU expert tables, and invalidates cached trunk CUDA Graphs via `tier_epoch_` in `images_done()` (**`31,138 MiB` peak VRAM** in simulated 32 GB testing).
+- **Dynamic expert lending for 32 GB+ discrete GPUs:** On tight-VRAM discrete GPUs, `--vision dynamic` enables segmented `ExpertTier` lending during image encoding and automatically restores evicted experts, rebuilds GPU expert tables, and invalidates cached trunk CUDA Graphs via `tier_epoch_` in `images_done()` (**`31,138 MiB` peak VRAM** in simulated 32 GB testing).
+- **Tool calling, `json_schema` + `tools`, `--no-grammar`, and `/health` fixes (`db8d96244`):**
+  - Tool calling uses JSON-object arguments (`json_args = true` in `tool_form()`), fixing HTTP 400 `"grammar: undefined rule"` across single-tool, multi-tool, nested JSON args, `strict: true/false`, and `tool_choice`.
+  - Implements `NemoChonkSession::resample_row()` (safe with concurrency, MTP, TP, and lazy 2-stage screened head) and isolates failed grammar redraws or logprob errors to the single failing request instead of exiting code 1 and killing sibling concurrent requests.
+  - `--no-grammar` disables grammar on ALL requests (including `strict: true` tools) and returns HTTP 400 citing `--no-grammar` for JSON structured `response_format` (`json_schema` / `json_object`).
+  - `/health` returns HTTP `503 Service Unavailable` with `{"status": "loading", "loaded": false}` until model loading completes, transitioning to HTTP `200 OK` with `{"status": "ok", "loaded": true}`.
 - **Default text-only unchanged:** Omitting `--vision` (`--vision off`) remains the default text-only mode with identical placement, speed, and zero extra VRAM.
 
 ---
@@ -192,7 +198,7 @@ All three overlays beat `@0xBakeer`'s `48.9 tok/s` single-Spark plain target liv
 
 ```bash
 git clone --branch nemochonk-nano-95b https://github.com/aktor-lab/basalt.git && cd basalt
-git rev-parse --short=9 HEAD    # ed2958029 (portable test/tool paths on top of 3cd95383e Pixtral CUDA vision and c71730144 Wave-3)
+git rev-parse --short=9 HEAD    # db8d96244 (6 serving/grammar/vision/health fixes on top of ed2958029, 3cd95383e Pixtral CUDA vision, and c71730144 Wave-3)
 
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON
 cmake --build build             # writes ./bin/basalt
@@ -240,11 +246,17 @@ python3 tools/convert/convert.py \
 
 #### 3. Start the local OpenAI-compatible server
 
+> [!NOTE]
+> **Context length (`--max-context`):** If omitted, Basalt defaults to **`--max-context 8192`**. All commands below pass `--max-context 65536` (also live-verified at `--max-context 131072` on DGX Spark GB10 at `62.88 GiB` used with `--vision dynamic`; adjust up to `1048576` depending on available memory).
+>
+> **Readiness (`/health`):** Poll `GET /health` before sending traffic. It returns HTTP **`503 Service Unavailable`** with `{"status": "loading", "loaded": false}` while weights load, and HTTP **`200 OK`** with `{"status": "ok", "loaded": true}` once ready.
+
 **DGX Spark GB10 128 GB or RTX PRO 6000 96 GB with calibrated EXL3 overlay (100% resident, MTP-3 enabled):**
 
 ```bash
 ./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt \
   --trunk-overlay ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto \
+  --max-context 65536 \
   --host 127.0.0.1 --port 8080 \
   --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
 ```
@@ -253,15 +265,17 @@ python3 tools/convert/convert.py \
 
 ```bash
 ./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt \
+  --max-context 65536 \
   --host 127.0.0.1 --port 8080 \
   --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
 ```
 
-**In-engine Pixtral CUDA vision (`--vision dynamic`, reads `vision/pixtral` directly from the existing `61.92 GB` pack with `0 MiB` idle VRAM overhead after `images_done()`):**
+**In-engine Pixtral CUDA vision (`--vision dynamic`, reads `vision/pixtral` directly from the existing `61.92 GB` pack; automatic single-copy unified memory on integrated GPUs like GB10 without needing `--resident-budget-gib`, and `0 MiB` idle VRAM overhead after `images_done()`):**
 
 ```bash
 ./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt --vision dynamic \
   --trunk-overlay ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto \
+  --max-context 65536 \
   --host 127.0.0.1 --port 8080 \
   --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
 ```
@@ -270,12 +284,13 @@ python3 tools/convert/convert.py \
 
 ```bash
 ./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt \
+  --max-context 65536 \
   --host 127.0.0.1 --port 8080 \
   --mtp-depth 3 --mtp-adaptive --draft-lm-head q80-screen --pack-mxfp8-on-load \
   --shortcut-moe-overlap
 ```
 
-*(Optional: add `--mtp-depth 0` for plain non-speculative decode, or `--deterministic-parity` to pin draft window sizing and disable wall-clock cost learning. Recommended chat sampling defaults: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`. Vision status: `--vision off` (omitting `--vision`) remains the default text-only mode; pass `--vision dynamic` on commit `ed2958029` (which adds portable test/tool paths on top of `3cd95383e` Pixtral CUDA vision and `c71730144` Wave-3) to enable full in-engine Pixtral CUDA vision using all 276 bundled BF16 weights (`3.11 GiB` / `3.34 GB`) in `vision/pixtral` with zero pack re-download.)*
+*(Optional: raise `--max-context 131072` for 128K context, add `--mtp-depth 0` for plain non-speculative decode, add `--no-grammar` to disable grammar on all requests including `strict: true` tools while returning HTTP 400 on JSON structured `response_format`, or add `--deterministic-parity` to pin draft window sizing and disable wall-clock cost learning. Recommended chat sampling defaults: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`. Vision status: `--vision off` (omitting `--vision`) remains the default text-only mode; pass `--vision dynamic` on commit `db8d96244` to enable full in-engine Pixtral CUDA vision using all 276 bundled BF16 weights (`3.11 GiB` / `3.34 GB`) in `vision/pixtral` with zero pack re-download.)*
 
 #### 4. Verify the server responds
 
@@ -297,7 +312,7 @@ The CPU unit tests (`nemochonk_overlay_test`, `nemochonk_pack_test`, `nemochonk_
 Paste this into **Claude Code, Codex, Cursor, Antigravity, or OpenCode**:
 
 ```text
-Clone https://github.com/aktor-lab/NemoChonk-95B-Basalt.git, read README.md and ENGINE_PIN.json, build Basalt at commit ed2958029 (branch nemochonk-nano-95b; portable test/tool paths on top of 3cd95383e Pixtral CUDA vision and c71730144 Wave-3) with -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON, download NemoChonk-Nano-95B-A7B-Preview.basalt and nemochonk_trunk_4.0bpw_head_6.0bpw.ncto from aktor-lab/NemoChonk-Nano-95B-A7B-Basalt, verify both SHA-256 checksums, then start ./bin/basalt serve on http://127.0.0.1:8080/v1 with --trunk-overlay (and --vision dynamic if multimodal is needed) and the right flags for my GPU.
+Clone https://github.com/aktor-lab/NemoChonk-95B-Basalt.git, read README.md and ENGINE_PIN.json, build Basalt at commit db8d96244 (branch nemochonk-nano-95b; 6 serving/grammar/vision/health fixes on top of ed2958029, 3cd95383e Pixtral CUDA vision, and c71730144 Wave-3) with -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON, download NemoChonk-Nano-95B-A7B-Preview.basalt and nemochonk_trunk_4.0bpw_head_6.0bpw.ncto from aktor-lab/NemoChonk-Nano-95B-A7B-Basalt, verify both SHA-256 checksums, then start ./bin/basalt serve on http://127.0.0.1:8080/v1 with --max-context 65536 --trunk-overlay (and --vision dynamic if multimodal is needed) and the right flags for my GPU.
 ```
 
 ### Check your speed
@@ -349,8 +364,11 @@ All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix
 
 ## Troubleshooting
 
+- **Only 8192 context available:** Basalt defaults to `--max-context 8192` when `--max-context` is omitted. Pass `--max-context 65536` or `--max-context 131072` (up to `1048576` depending on available memory).
+- **Readiness probe during model load:** `GET /health` returns HTTP `503 Service Unavailable` with `{"status": "loading", "loaded": false}` until model loading completes, then HTTP `200 OK` with `{"status": "ok", "loaded": true}`.
+- **Disabling grammar (`--no-grammar`):** Passing `--no-grammar` disables grammar on all requests (including `strict: true` tools) and returns HTTP `400` for JSON structured `response_format` (`json_schema` / `json_object`) stating grammar is disabled via `--no-grammar`.
 - **Out of VRAM on 32 GB cards:** Ensure `--shortcut-moe-overlap` and `--mtp-adaptive` are set.
-- **Vision (`--vision`) flags:** Use `--vision dynamic` (on commit `ed2958029`, building on `3cd95383e` Pixtral CUDA vision) to enable in-engine Pixtral CUDA vision directly from the bundled `vision/pixtral` section (`276` BF16 tensors, `3.11 GiB` / `3.34 GB`, zero pack re-download, `0 MiB` idle VRAM overhead after `images_done()`, and dynamic expert lending for 32 GB+ GPUs). Omitting `--vision` (`--vision off`) stays in default text-only mode; `--vision-external` / `--vision cpu` / `--vision 0` are refused because NemoChonk vision executes in-engine.
+- **Vision (`--vision`) flags:** Use `--vision dynamic` (on commit `db8d96244`, building on `ed2958029` and `3cd95383e`) to enable in-engine Pixtral CUDA vision directly from the bundled `vision/pixtral` section (`276` BF16 tensors, `3.11 GiB` / `3.34 GB`, zero pack re-download, `0 MiB` idle VRAM overhead after `images_done()`). On integrated unified-memory GPUs like DGX Spark GB10 (`cudaDevAttrIntegrated != 0`), `--vision dynamic` automatically keeps one single expert copy (~73-76 GiB peak vs ~107 GiB before) unless `--resident-budget-gib` is explicitly passed; discrete GPUs keep separate host-RAM/VRAM expert lending. Omitting `--vision` (`--vision off`) stays in default text-only mode; `--vision-external` / `--vision cpu` / `--vision 0` are refused because NemoChonk vision executes in-engine.
 - **Slow first token on cold start:** Model load + on-load planar MXFP8 repack takes `~5.3-5.6 s` from fast NVMe; subsequent requests stay warm.
 - **CUDA arch mismatch:** Verify `nvcc --version` is **CUDA 13.0+** and your GPU is Blackwell (`sm_120` / `sm_121`).
 
@@ -368,13 +386,13 @@ All runs measured on **warm 8,192-token prompts**, `temperature=0`, `--no-prefix
 ## For Coding Agents & Automation
 
 - **Machine-readable manifests:** [`ENGINE_PIN.json`](ENGINE_PIN.json) | [`aktor.json`](aktor.json) | [`receipts/README.md`](receipts/README.md)
-- **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `ed2958029` (portable test/tool paths + live `sm_121a` GB10 verification on top of `3cd95383e` Pixtral CUDA vision, PR #2 conversation parking by MushroomMan321, and `c71730144` Wave-3; RTX PRO 6000 `sm_120a` Wave-3/5-lane speed receipts remain attributed to `c71730144` / `301ef7153` in `ENGINE_PIN.json`).
-- **Verification contract:** after `/v1/models` answers, run the `aktor-verify` command from *Check your speed* (pinned `@v0.1.7`). Exit `0` pass · `2` sanity check failed · `1` tool error; `aktor.json` has no expected range yet, so exit `3` does not occur. Never edit `receipt.json` afterwards.
+- **Pinned engine:** [`aktor-lab/basalt`](https://github.com/aktor-lab/basalt) branch `nemochonk-nano-95b` at `db8d96244` (6 serving/grammar/vision/health fixes verified live on 1x GB10 on top of `ed2958029` portable test/tool paths + full GB10 ABBA receipts, `3cd95383e` Pixtral CUDA vision, PR #2 conversation parking by MushroomMan321, and `c71730144` Wave-3; RTX PRO 6000 `sm_120a` Wave-3/5-lane speed receipts remain attributed to `c71730144` / `301ef7153` in `ENGINE_PIN.json`).
+- **Verification contract:** after `/health` returns HTTP `200` (`loaded: true`) and `/v1/models` answers, run the `aktor-verify` command from *Check your speed* (pinned `@v0.1.7`). Exit `0` pass · `2` sanity check failed · `1` tool error; `aktor.json` has no expected range yet, so exit `3` does not occur. Never edit `receipt.json` afterwards.
 
 | Tier | Engine branch | Commit | CUDA Arch | Verification Status |
 |---|---|---|---|---|
-| RTX PRO 6000 96 GB (Wave-3 + Wave-2 + unified 5-lane + overlays + lossless) | `nemochonk-nano-95b` | `c71730144` (Wave-3 receipts) / `ed2958029` (HEAD) | `sm_120a` | Live paired palindromic ABBA 8K plain/MTP-3 across `c=1..16` (`t4h6` & `t4h4`), `0/1,280` MTP-3 `c=1` & `0` batched `c=4/8/16` self-mismatches, `0/2,560` Plain greedy mismatches vs `301ef7153`, `B1==B2` on `14/14` ABBA cells, 128K needle PASS (`361.99`/`375.29 tok/s`), `compute-sanitizer` `memcheck`/`racecheck`/`synccheck` (`0` errors / `0` hazards), `cuda-xray` `0/0 B` spills, `5/5` CPU CTests, and `4/4` repo hygiene verified on `c71730144` |
-| DGX Spark GB10 128 GB (HEAD + Wave-3/2 + 5-lane + PR #2 + vision + overlays) | `nemochonk-nano-95b` | `ed2958029` (live) | `sm_121a` | Live paired palindromic 8K ABBA vs `35e0a5594` (`108.55` `t4h6` / `96.62` `t4h4` MTP-3 `c=1`, `71.25` / `71.20` Plain `c=1`, `85.91` code, `117.02` JSON, `175.59` / `169.74` / `149.15` `c=4` pure), 100% single-SHA warm `c=1` determinism, 128K needle PASS (`118.08` / `116.73 tok/s`, `4,330.6 pp/s`), `5/5` ARM64 CPU CTests, GPU kernel parity PASS, and `7/7` E2E parity PASS (`262,144`-way KL vs `35e0a5594`: `6.770e-08` base / `3.382e-07` `t4h6` / `4.084e-07` `t4h4`) |
-| Simulated 32 GB cap | `nemochonk-nano-95b` | `ed2958029` (receipts on ancestor `0ec719ed9`; vision lending `31,138 MiB` peak on `3cd95383e`) | `sm_120` | `0ec719ed9` hardware-verified offload; `3cd95383e` simulated 32 GB dynamic vision lending verified; lossless path preserved |
+| RTX PRO 6000 96 GB (Wave-3 + Wave-2 + unified 5-lane + overlays + lossless) | `nemochonk-nano-95b` | `c71730144` (Wave-3 receipts) / `db8d96244` (HEAD) | `sm_120a` | Live paired palindromic ABBA 8K plain/MTP-3 across `c=1..16` (`t4h6` & `t4h4`), `0/1,280` MTP-3 `c=1` & `0` batched `c=4/8/16` self-mismatches, `0/2,560` Plain greedy mismatches vs `301ef7153`, `B1==B2` on `14/14` ABBA cells, 128K needle PASS (`361.99`/`375.29 tok/s`), `compute-sanitizer` `memcheck`/`racecheck`/`synccheck` (`0` errors / `0` hazards), `cuda-xray` `0/0 B` spills, `96/96` x86_64 CPU CTests on `db8d96244`, and repo hygiene verified |
+| DGX Spark GB10 128 GB (HEAD + 6 serving/grammar/vision/health fixes + Wave-3/2 + 5-lane + PR #2 + vision + overlays) | `nemochonk-nano-95b` | `db8d96244` (live) / `ed2958029` (8K ABBA receipts) | `sm_121a` | Live GB10 verification of all 6 fixes on `db8d96244` (tool calls HTTP 200, concurrent `json_schema` + `tools` + forced `resample_row()` + error isolation, `--no-grammar` covering `strict: true` tools + HTTP 400 on JSON formats, `--vision dynamic` single-copy UMA `73.05`/`76.46 GiB` vs `107.32 GiB` before and `62.88 GiB` at `131072` context, `/health` 503->200, `81/81` Python tests + ARM64 CTests PASS); paired 8K ABBA receipts on parent `ed2958029` (`108.55` `t4h6` / `96.62` `t4h4` MTP-3 `c=1`, `71.25` / `71.20` Plain `c=1`, `128K` needle PASS, `7/7` E2E parity PASS) |
+| Simulated 32 GB cap | `nemochonk-nano-95b` | `db8d96244` (receipts on ancestor `0ec719ed9`; vision lending `31,138 MiB` peak on `3cd95383e`) | `sm_120` | `0ec719ed9` hardware-verified offload; `3cd95383e` simulated 32 GB dynamic vision lending verified; lossless path and discrete-GPU lending preserved |
 
 - **Benchmark hygiene flags:** Always pass `--no-prefix-cache --prompt-cache 0` and `temperature=0` for reproducible warm 8K measurements, and disclose whether 32 GB results are physical hardware or `--vram-reserve-mib 65536` simulation.

@@ -24,7 +24,7 @@ By **Lasse ([@lasse_ai](https://x.com/lasse_ai))** and **Niklas Lenz ([@niklasle
 
 Single-file **Basalt** `.basalt` pack (`NemoChonk-Nano-95B-A7B-Preview.basalt`, `61.92 GB`) plus optional **Hessian-calibrated EXL3 `.ncto` trunk/head overlays** (`1.70-2.30 GB`) for NVIDIA Blackwell GPUs (`sm_120` and `sm_121`).
 
-- **Base `.basalt` pack + in-engine Pixtral CUDA vision (engine pin `ed2958029`, building on `3cd95383e` vision, `c71730144` Wave-3, and PR #2 by MushroomMan321):** bit-exact repacked from [`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) with zero re-quantization loss (`262,144`-way full-vocab `KL = 1.525e-07` on `30cfd50d8`, `1.567e-07` on `35e0a5594`, and `6.770e-08` base / `3.382e-07` `t4h6` / `4.084e-07` `t4h4` on `ed2958029` vs `35e0a5594` on GB10 `sm_121a`). All **276 Pixtral vision encoder and projector tensors (`3.11 GiB` / `3.34 GB` BF16)** are bundled inside the existing `61.92 GB` pack (`vision/pixtral` + `vision/pixtral.index`) and run directly in-engine via `--vision dynamic` (introduced in `3cd95383e`) with **zero re-download**, **`0 MiB` idle VRAM overhead** after `images_done()`, **`cos=1.0000000`** PyTorch FP32 reference parity (`rel_l2=3.53e-6` to `2.24e-5`), and dynamic expert lending for 32 GB+ GPUs (`31,138 MiB` peak in simulated 32 GB test). Commit `ed2958029` adds portable test/tool paths on top of `3cd95383e` and includes PR #2 (MushroomMan321) conversation parking and solo-slot reuse. Omitting `--vision` (`--vision off`) remains the default text-only mode.
+- **Base `.basalt` pack + in-engine Pixtral CUDA vision + serving stability (engine pin `db8d96244`, building on `ed2958029`, `3cd95383e` vision, `c71730144` Wave-3, and PR #2 by MushroomMan321):** bit-exact repacked from [`mistralai/NemoChonk-Nano-95B-A7B-Preview`](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) with zero re-quantization loss (`262,144`-way full-vocab `KL = 1.525e-07` on `30cfd50d8`, `1.567e-07` on `35e0a5594`, and `6.770e-08` base / `3.382e-07` `t4h6` / `4.084e-07` `t4h4` on `ed2958029` vs `35e0a5594` on GB10 `sm_121a`). All **276 Pixtral vision encoder and projector tensors (`3.11 GiB` / `3.34 GB` BF16)** are bundled inside the existing `61.92 GB` pack (`vision/pixtral` + `vision/pixtral.index`) and run directly in-engine via `--vision dynamic` with **zero re-download**, **`0 MiB` idle VRAM overhead** after `images_done()`, **`cos=1.0000000`** PyTorch FP32 reference parity (`rel_l2=3.53e-6` to `2.24e-5`), automatic single-copy unified memory on integrated GPUs like DGX Spark GB10 (`73.05 GiB` ready / `76.46 GiB` peak during live vision vs `107.32 GiB` before; `62.88 GiB` at `--max-context 131072`), and dynamic expert lending on discrete 32 GB+ GPUs (`31,138 MiB` peak in simulated 32 GB test). Commit `db8d96244` also fixes Mistral tool-call grammar (`json_args = true`), adds `resample_row()` + per-request error isolation for `json_schema` + `tools`, makes `--no-grammar` cover all requests including `strict: true` tools (returning HTTP 400 on JSON `response_format`), and makes `/health` return HTTP `503` (`{"status": "loading", "loaded": false}`) until ready (`200` `{"status": "ok", "loaded": true}`). Omitting `--vision` (`--vision off`) remains the default text-only mode.
 - **Calibrated EXL3 `.ncto` overlays (`--trunk-overlay`):** quantize all 200 active dense trunk + 7 MTP projections to 4.0 bpw EXL3 (`mul1` codebook, real FP32 Hessians `H = X^T X` over 524,288 disjoint tokens) while keeping sensitive small tensors (`gdp_db`, `idx_wq_b`, `idx_wk`, BF16 MoE routers) and all MXFP4 routed experts lossless. Optional 6.0 bpw or 4.0 bpw EXL3 `lm_head` variants cut active per-token weight traffic from `5.44 GB/tok` down to `3.59`, `3.36`, or `3.16 GB/tok` (`-34.0%` to `-41.9%`).
 - **Community credit:** Inspired by [@0xBakeer](https://x.com/0xBakeer)'s 4-bit trunk bandwidth breakdown and `48.9 tok/s` single-Spark plain decode projection, which our calibrated overlays beat live on 1x DGX Spark GB10 (reaching **`71.25 tok/s` plain**, **`108.55 tok/s` MTP-3 prose**, **`117.02 tok/s` JSON**, and **`118.08 tok/s` at 89K context** on `ed2958029`; initial overlay launch on `35e0a5594` reached `53.6` / `56.4` / `59.3 tok/s` plain). Thanks also to **MushroomMan321** for PR #2 (conversation parking and solo-slot reuse, included in `ed2958029`).
 
@@ -97,19 +97,26 @@ printf '%s\n' \
   "b2170234e54cf60b9c4bea557472296ad97e44eff5c23a1bf617c7ebcb8eebca  ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto" \
   | sha256sum -c -
 
-# 4. Serve with Basalt (commit ed2958029 on branch nemochonk-nano-95b; adds portable test/tool paths on top of 3cd95383e Pixtral CUDA vision and c71730144 Wave-3; text-only default)
+# 4. Serve with Basalt (commit db8d96244 on branch nemochonk-nano-95b; default --max-context is 8192 if omitted, pass 65536 or 131072 for long context)
 ./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt \
   --trunk-overlay ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto \
+  --max-context 65536 \
   --host 127.0.0.1 --port 8080 \
   --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
 
-# 5. Enable in-engine Pixtral CUDA vision (reads 276 bundled BF16 tensors from vision/pixtral; zero re-download, 0 MiB idle VRAM after images_done())
+# 5. Enable in-engine Pixtral CUDA vision (reads 276 bundled BF16 tensors from vision/pixtral; automatic single-copy UMA on integrated GPUs like GB10, 0 MiB idle VRAM after images_done())
 ./bin/basalt serve ./weights/NemoChonk-Nano-95B-A7B-Preview.basalt --vision dynamic \
   --trunk-overlay ./weights/nemochonk_trunk_4.0bpw_head_6.0bpw.ncto \
+  --max-context 65536 \
   --host 127.0.0.1 --port 8080 \
   --mtp-depth 3 --draft-lm-head q80-screen --pack-mxfp8-on-load
 ```
 
-Omit `--trunk-overlay` at any time to revert cleanly to lossless MXFP8 mode, and omit `--vision` (`--vision off`) for default text-only serving.
+Notes:
+- **Context length:** Omitting `--max-context` defaults to `8192` tokens; pass `--max-context 65536` or `--max-context 131072` (up to `1048576` depending on memory).
+- **Readiness (`/health`):** Returns HTTP `503 Service Unavailable` with `{"status": "loading", "loaded": false}` until model loading completes, then HTTP `200 OK` with `{"status": "ok", "loaded": true}`.
+- **Unified-memory vision (`--vision dynamic`):** On integrated GPUs like DGX Spark GB10 (`cudaDevAttrIntegrated != 0`), `--vision dynamic` keeps one single expert copy automatically unless `--resident-budget-gib` is explicitly passed.
+- **Disabling grammar (`--no-grammar`):** Attaches no grammar to any request (including `strict: true` tools) and returns HTTP `400` for JSON structured `response_format` (`json_schema` / `json_object`).
+- Omit `--trunk-overlay` at any time to revert cleanly to lossless MXFP8 mode, and omit `--vision` (`--vision off`) for default text-only serving.
 
 See **[aktor-lab/NemoChonk-95B-Basalt](https://github.com/aktor-lab/NemoChonk-95B-Basalt)** for full step-by-step build, launch, and verification instructions plus sanitized receipts.
