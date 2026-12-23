@@ -30,6 +30,26 @@
     "repo": "https://github.com/aktor-lab/basalt",
     "build_cmd": "cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=nemochonk -DBUILD_TESTING=ON && cmake --build build",
     "pins": {
+      "sm121a_gb10_verified_head": {
+        "commit": "ed2958029",
+        "full_commit": "ed2958029a12cda7b577aa55df121579c87ff64e",
+        "parent_commit": "3cd95383e",
+        "arch": [
+          "sm_120a",
+          "sm_121a"
+        ],
+        "public_branch": "nemochonk-nano-95b",
+        "flag": "--trunk-overlay",
+        "huggingface_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt",
+        "verification_status": "verified_live_dgx_spark_gb10_sm121a_full_abba_and_parity",
+        "dgx_spark_gb10_live_rerun_pending": false,
+        "sm121a_verified_device": "1x NVIDIA DGX Spark GB10 (121 GiB unified LPDDR5X)",
+        "sm120a_numbers_commits": [
+          "c71730144",
+          "301ef7153"
+        ],
+        "note": "Removes hardcoded workstation paths from tests and tools on top of 3cd95383e (in-engine Pixtral CUDA vision via --vision dynamic), 8c0fb6213 (sm_120a zero-SMEM MXFP8 MMA + 1-wave GDP prefill scan), PR #2 by MushroomMan321 (90126bfb1/f42ff9e81/2e5e841cb conversation parking and solo-slot reuse), Wave-3 (c71730144), Wave-2 (b95c6b305), and unified 5-lane (301ef7153). Verified live on 1x NVIDIA DGX Spark GB10 (sm_121a) with full 8K paired palindromic ABBA vs 35e0a5594, 128K needle PASS on both overlays, 100% single-SHA warm c=1 determinism, 5/5 ARM64 CPU CTests, GPU kernel parity PASS, and 7/7 E2E parity PASS (262,144-way KL vs 35e0a5594: 6.770e-08 base, 3.382e-07 t4h6, 4.084e-07 t4h4). RTX PRO 6000 (sm_120a) headline numbers remain pinned to c71730144 (Wave-3) and 301ef7153 (unified 5-lane)."
+      },
       "wave3_mtp3_determinism_and_batched_dsa": {
         "commit": "c71730144",
         "full_commit": "c7173014459eaf43935254e91644e73830ec49f6",
@@ -41,9 +61,10 @@
         "public_branch": "nemochonk-nano-95b",
         "flag": "--trunk-overlay",
         "huggingface_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt",
-        "verification_status": "verified_live_rtxpro6000_sm120a_and_sm121a_compile_plus_static_portability",
-        "dgx_spark_gb10_live_rerun_pending": true,
-        "note": "Fixes MTP-3 c=1 greedy self-nondeterminism (0/1,280 self-mismatches across same-proc, cross-proc, --no-mtp-adaptive, and adaptive runs on both t4h6 and t4h4, down from 421/22 and 442/166; 0 batched c=4/8/16 self-mismatches; 0/2,560 Plain greedy mismatches vs 301ef7153; B1==B2 on 14/14 ABBA cells) by unifying T=1..8 solo trunk dispatch when MTP is active while leaving Plain c=1 untouched and keeping the B=1 MTP drafter on W4A16. Adds batched DSA shared16 double-buffered split-K MQA (1.70x-1.73x faster) and TC E4M3 smallt indexer (1.89x-2.10x faster) with 0 B extra VRAM (0 to -38 MiB), delivering +1.67% to +7.12% tok/s across all 10 batched 8K ABBA cells vs b95c6b305, plus 0 errors / 0 hazards under compute-sanitizer memcheck, racecheck, and synccheck. Dual-arch CPU-only sm_120a/sm_121a builds, 5/5 CPU CTests on both architectures, 4/4 hygiene checks, and static portability pass; live 1x DGX Spark sm_121a rerun remains pending (existing live Spark numbers stay pinned to 35e0a5594)."
+        "verification_status": "verified_live_rtxpro6000_sm120a_and_sm121a_superseded_by_ed2958029",
+        "dgx_spark_gb10_live_rerun_pending": false,
+        "dgx_spark_gb10_superseded_by": "ed2958029",
+        "note": "Fixes MTP-3 c=1 greedy self-nondeterminism (0/1,280 self-mismatches across same-proc, cross-proc, --no-mtp-adaptive, and adaptive runs on both t4h6 and t4h4, down from 421/22 and 442/166; 0 batched c=4/8/16 self-mismatches; 0/2,560 Plain greedy mismatches vs 301ef7153; B1==B2 on 14/14 ABBA cells) by unifying T=1..8 solo trunk dispatch when MTP is active while leaving Plain c=1 untouched and keeping the B=1 MTP drafter on W4A16. Adds batched DSA shared16 double-buffered split-K MQA (1.70x-1.73x faster) and TC E4M3 smallt indexer (1.89x-2.10x faster) with 0 B extra VRAM (0 to -38 MiB), delivering +1.67% to +7.12% tok/s across all 10 batched 8K ABBA cells vs b95c6b305, plus 0 errors / 0 hazards under compute-sanitizer memcheck, racecheck, and synccheck. Dual-arch CPU-only sm_120a/sm_121a builds, 5/5 CPU CTests on both architectures, 4/4 hygiene checks, and static portability pass; live 1x DGX Spark sm_121a verification completed on superseding HEAD ed2958029 (1x NVIDIA DGX Spark GB10)."
       },
       "wave2_2stage_lmhead_and_highbatch": {
         "commit": "b95c6b305",
@@ -56,9 +77,10 @@
         "public_branch": "nemochonk-nano-95b",
         "flag": "--trunk-overlay",
         "huggingface_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt",
-        "verification_status": "verified_live_rtxpro6000_sm120a_and_sm121a_compile_plus_static_portability",
-        "dgx_spark_gb10_live_rerun_pending": true,
-        "note": "Adds lossless 2-stage 1-bit coarse-to-fine EXL3 target LM head (108.0 MiB shadow, +108-132 MiB extra VRAM, 2.24x-3.89x faster target LM head, 100.0% standalone recall 2560/2560, 0/2560 Plain greedy mismatches, automatic bypass + lazy copy_logits fallback) and replaces the 61 KiB dynamic-SMEM B>8 Q8_0 draft screen path with 2-pass static B<=8 dispatch (2.0x faster at c=16). CPU-only sm_120a/sm_121a compile, 5/5 CPU CTests, 4/4 hygiene checks, and static portability pass; live 1x DGX Spark sm_121a rerun remains pending (existing live Spark numbers stay pinned to 35e0a5594)."
+        "verification_status": "verified_live_rtxpro6000_sm120a_and_sm121a_superseded_by_ed2958029",
+        "dgx_spark_gb10_live_rerun_pending": false,
+        "dgx_spark_gb10_superseded_by": "ed2958029",
+        "note": "Adds lossless 2-stage 1-bit coarse-to-fine EXL3 target LM head (108.0 MiB shadow, +108-132 MiB extra VRAM, 2.24x-3.89x faster target LM head, 100.0% standalone recall 2560/2560, 0/2560 Plain greedy mismatches, automatic bypass + lazy copy_logits fallback) and replaces the 61 KiB dynamic-SMEM B>8 Q8_0 draft screen path with 2-pass static B<=8 dispatch (2.0x faster at c=16). CPU-only sm_120a/sm_121a compile, 5/5 CPU CTests, 4/4 hygiene checks, and static portability pass; live 1x DGX Spark sm_121a verification completed on superseding HEAD ed2958029 (1x NVIDIA DGX Spark GB10)."
       },
       "unified_5lane_blackwell_opt": {
         "commit": "301ef7153",
@@ -71,9 +93,10 @@
         "public_branch": "nemochonk-nano-95b",
         "flag": "--trunk-overlay",
         "huggingface_repo": "aktor-lab/NemoChonk-Nano-95B-A7B-Basalt",
-        "verification_status": "verified_live_rtxpro6000_sm120a_and_sm121a_compile_plus_static_portability",
-        "dgx_spark_gb10_live_rerun_pending": true,
-        "note": "Unifies five Blackwell optimization lanes on top of 35e0a5594 (EXL3 prep fusion + 8-warp GEMM + balanced Split-K + FP16x2 dequant; Blackwell PDL MXFP4 MoE W1/W2/reduce + unified 2-half W2 + PDL reduce+RMSNorm; warp-pair FWHT128 + fused T=2..16 K2=8 + K2=12 LM head prefetch; wide-GPU 131072 draft vocab + tuned MTP-3 gates + T<=8 batch depth cap + split-32 float4 argmax; single-launch GDP megakernel + DSA/TopK/norm/softmax fusions + graphed MTP KV advance). CPU-only sm_121a build and 25/25 static portability checks pass; live 1x DGX Spark rerun is pending update (existing live Spark numbers remain pinned to 35e0a5594)."
+        "verification_status": "verified_live_rtxpro6000_sm120a_and_sm121a_superseded_by_ed2958029",
+        "dgx_spark_gb10_live_rerun_pending": false,
+        "dgx_spark_gb10_superseded_by": "ed2958029",
+        "note": "Unifies five Blackwell optimization lanes on top of 35e0a5594 (EXL3 prep fusion + 8-warp GEMM + balanced Split-K + FP16x2 dequant; Blackwell PDL MXFP4 MoE W1/W2/reduce + unified 2-half W2 + PDL reduce+RMSNorm; warp-pair FWHT128 + fused T=2..16 K2=8 + K2=12 LM head prefetch; wide-GPU 131072 draft vocab + tuned MTP-3 gates + T<=8 batch depth cap + split-32 float4 argmax; single-launch GDP megakernel + DSA/TopK/norm/softmax fusions + graphed MTP KV advance). CPU-only sm_121a build and 25/25 static portability checks pass; live 1x DGX Spark sm_121a verification completed on superseding HEAD ed2958029 (1x NVIDIA DGX Spark GB10)."
       },
       "calibrated_exl3_trunk_overlay": {
         "commit": "35e0a5594",
@@ -155,7 +178,8 @@
       }
     },
     "branch": "nemochonk-nano-95b",
-    "commit_sha": "c71730144"
+    "commit_sha": "ed2958029",
+    "full_commit_sha": "ed2958029a12cda7b577aa55df121579c87ff64e"
   },
   "receipts": {
     "verified_staging": {
@@ -448,7 +472,8 @@
           "cpu_ctests": "5/5",
           "repo_hygiene_checks": "4/4",
           "sm121a_cpu_compile_verified": true,
-          "dgx_spark_live_rerun_pending": true,
+          "dgx_spark_live_rerun_pending": false,
+          "dgx_spark_superseded_by": "ed2958029",
           "greedy_sha_note": "Plain c=1 is 12/12 deterministic on 301ef7153, with an expected deterministic FP32 reduction-tree shift on greedy 400-token SHA from vectorized 384-thread norms and the GDP megakernel (262,144-way KL = 3.492e-09 vs prior lane, 1.567e-07 vs BF16 reference)."
         }
       },
@@ -544,7 +569,8 @@
           "cpu_ctests_sm121a": "5/5",
           "repo_hygiene_checks": "4/4",
           "sm121a_cpu_compile_verified": true,
-          "dgx_spark_live_rerun_pending": true
+          "dgx_spark_live_rerun_pending": false,
+          "dgx_spark_superseded_by": "ed2958029"
         }
       },
       "rtxpro6000_96gb_wave3": {
@@ -710,7 +736,174 @@
           "cpu_ctests_sm121a": "5/5",
           "repo_hygiene_checks": "4/4",
           "sm121a_cpu_compile_verified": true,
-          "dgx_spark_live_rerun_pending": true
+          "dgx_spark_live_rerun_pending": false,
+          "dgx_spark_superseded_by": "ed2958029"
+        }
+      },
+      "dgx_spark_gb10_sm121a_ed2958029": {
+        "commit": "ed2958029",
+        "full_commit": "ed2958029a12cda7b577aa55df121579c87ff64e",
+        "baseline_commit": "35e0a5594",
+        "arch": "sm_121a",
+        "device": "1x NVIDIA DGX Spark GB10 (121 GiB unified LPDDR5X, driver 595.99.02, CUDA 13.0.88)",
+        "placement": "100% unified-memory resident (0 offloaded experts)",
+        "protocol": "8K paired palindromic ABBA (A1-B1-B2-A2), 400 generated tokens, --no-prefix-cache --prompt-cache 0 --max-context 16384 --no-mtp-adaptive, temperature=0",
+        "plain_c1_t4h6": {
+          "baseline_tok_s": 58.15,
+          "cand_tok_s": 71.25,
+          "delta_pct": 22.53,
+          "baseline_ms_per_rd": 17.199,
+          "cand_ms_per_rd": 14.036,
+          "delta_ms_per_rd": -3.163,
+          "baseline_pf_ms": 1606.7,
+          "cand_pf_ms": 1589.1,
+          "baseline_pp_s": 5098.9,
+          "cand_pp_s": 5155.2,
+          "warm_sha_count_cand": 1
+        },
+        "plain_c1_t4h4": {
+          "baseline_tok_s": 61.36,
+          "cand_tok_s": 71.2,
+          "delta_pct": 16.05,
+          "baseline_ms_per_rd": 16.298,
+          "cand_ms_per_rd": 14.046,
+          "delta_ms_per_rd": -2.253,
+          "baseline_pf_ms": 1610.8,
+          "cand_pf_ms": 1596.4,
+          "baseline_pp_s": 5085.8,
+          "cand_pp_s": 5131.6,
+          "warm_sha_count_cand": 1
+        },
+        "mtp3_c1_t4h6_prose": {
+          "baseline_tok_s": 82.59,
+          "cand_tok_s": 108.55,
+          "delta_pct": 31.42,
+          "baseline_ms_per_rd": 25.408,
+          "cand_ms_per_rd": 23.034,
+          "delta_ms_per_rd": -2.374,
+          "pass_rate_delta_pct": 10.31,
+          "baseline_tau": 2.095,
+          "cand_tau": 2.494,
+          "baseline_pf_ms": 1670.3,
+          "cand_pf_ms": 1648.9,
+          "baseline_pp_s": 4904.4,
+          "cand_pp_s": 4968.2,
+          "warm_sha_count_base": 6,
+          "warm_sha_count_cand": 1
+        },
+        "mtp3_c1_t4h4_prose": {
+          "baseline_tok_s": 83.46,
+          "cand_tok_s": 96.62,
+          "delta_pct": 15.77,
+          "baseline_ms_per_rd": 23.817,
+          "cand_ms_per_rd": 21.601,
+          "delta_ms_per_rd": -2.216,
+          "pass_rate_delta_pct": 10.26,
+          "baseline_tau": 2.001,
+          "cand_tau": 2.09,
+          "baseline_pf_ms": 1671.6,
+          "cand_pf_ms": 1654.1,
+          "baseline_pp_s": 4900.7,
+          "cand_pp_s": 4952.8,
+          "warm_sha_count_base": 6,
+          "warm_sha_count_cand": 1
+        },
+        "mtp3_c1_t4h6_code_pure": {
+          "suffix_draft": 0,
+          "baseline_tok_s": 76.69,
+          "cand_tok_s": 85.91,
+          "delta_pct": 12.02,
+          "baseline_ms_per_rd": 24.477,
+          "cand_ms_per_rd": 20.725,
+          "delta_ms_per_rd": -3.752,
+          "pass_rate_delta_pct": 18.11,
+          "baseline_tau": 1.879,
+          "cand_tau": 1.78,
+          "baseline_pf_ms": 1608.3,
+          "cand_pf_ms": 1588.3,
+          "baseline_pp_s": 4843.6,
+          "cand_pp_s": 4904.6,
+          "warm_sha_count_base": 4,
+          "warm_sha_count_cand": 1
+        },
+        "mtp3_c1_t4h6_json_pure": {
+          "suffix_draft": 0,
+          "baseline_tok_s": 99.84,
+          "cand_tok_s": 117.02,
+          "delta_pct": 17.21,
+          "baseline_ms_per_rd": 27.633,
+          "cand_ms_per_rd": 24.534,
+          "delta_ms_per_rd": -3.099,
+          "pass_rate_delta_pct": 12.63,
+          "baseline_tau": 2.758,
+          "cand_tau": 2.871,
+          "baseline_pf_ms": 2113.8,
+          "cand_pf_ms": 2080.8,
+          "baseline_pp_s": 4503.4,
+          "cand_pp_s": 4574.6,
+          "warm_sha_count_base": 1,
+          "warm_sha_count_cand": 1,
+          "exact_sha_match_vs_base": true
+        },
+        "c4_plain_t4h6": {
+          "baseline_pure_tok_s": 155.16,
+          "cand_pure_tok_s": 175.59,
+          "pure_delta_pct": 13.17,
+          "baseline_wall_tok_s": 105.59,
+          "cand_wall_tok_s": 114.96,
+          "wall_delta_pct": 8.88,
+          "baseline_pure_ms_per_rd": 25.778,
+          "cand_pure_ms_per_rd": 22.779,
+          "pass_rate_delta_pct": 13.16
+        },
+        "c4_mtp3_t4h6_prose": {
+          "baseline_pure_tok_s": 151.83,
+          "cand_pure_tok_s": 169.74,
+          "pure_delta_pct": 11.79,
+          "baseline_wall_tok_s": 108.94,
+          "cand_wall_tok_s": 119.5,
+          "wall_delta_pct": 9.7,
+          "baseline_pure_ms_per_rd": 44.476,
+          "cand_pure_ms_per_rd": 43.331,
+          "pass_rate_delta_pct": 2.64
+        },
+        "c4_mtp3_t4h6_mixed": {
+          "baseline_pure_tok_s": 140.44,
+          "cand_pure_tok_s": 149.15,
+          "pure_delta_pct": 6.19,
+          "baseline_wall_tok_s": 91.15,
+          "cand_wall_tok_s": 98.03,
+          "wall_delta_pct": 7.54,
+          "baseline_pure_ms_per_rd": 45.65,
+          "cand_pure_ms_per_rd": 47.479
+        },
+        "needle_128k": {
+          "needle": "8492-ALPHA-9173",
+          "n_prompt": 89337,
+          "t4h6_exact": true,
+          "t4h6_pf_ms": 20629.3,
+          "t4h6_prefill_pp_s": 4330.6,
+          "t4h6_decode_tok_s": 118.08,
+          "t4h6_ms_per_rd": 23.912,
+          "t4h6_tau": 2.824,
+          "t4h4_exact": true,
+          "t4h4_pf_ms": 20629.6,
+          "t4h4_prefill_pp_s": 4330.5,
+          "t4h4_decode_tok_s": 116.73,
+          "t4h4_ms_per_rd": 24.188,
+          "t4h4_tau": 2.824
+        },
+        "quality_and_verification": {
+          "arm64_cpu_ctests": "5/5",
+          "gpu_kernel_parity": "PASS (ALL 5/5 TIER A ORACLES + R2/R3/R4 + EXL3 + ARGMAX + ITEM140 FUSIONS)",
+          "e2e_parity_tests": "7/7 PASS",
+          "full_vocab_kl_base_vs_bf16_ref": 3.405e-07,
+          "full_vocab_kl_base_vs_35e0a5594": 6.77e-08,
+          "full_vocab_kl_t4h6_vs_35e0a5594": 3.382e-07,
+          "full_vocab_kl_t4h4_vs_35e0a5594": 4.084e-07,
+          "warm_c1_single_sha_determinism_pct": 100.0,
+          "pr2_mushroomman321_slot_parking_included": true,
+          "sm120a_numbers_note": "RTX PRO 6000 (sm_120a) headline numbers remain pinned to c71730144 (Wave-3) and 301ef7153 (unified 5-lane); not re-measured on ed2958029."
         }
       }
     }
